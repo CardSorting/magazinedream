@@ -10,24 +10,24 @@ export const COOKBOOK_STYLES: Record<CookbookStyleId, PublicationStyle> = {
     name: 'Rustic & Homey',
     description: 'Warm, textured, inviting. Think "Kinfolk" or farm-to-table.',
     visualPreviewColor: 'bg-amber-100',
-    systemInstruction: `EDITORIAL VOICE: Warm storyteller, rustic homey.\nVISUAL STYLE: Natural light, wood textures, linen napkins, slightly messy plating, warm earth tones.\nLAYOUT: Classic serif fonts, generous margins.`,
-    imagePromptModifier: "Style: Rustic food photography, natural window lighting, wooden table surface, linen textures, warm earth tones, shallow depth of field, appetizing."
+    systemInstruction: `EDITORIAL VOICE: Warm storyteller, rustic homey.\nVISUAL STYLE: Natural light, wood textures, linen napkins, slightly messy plating, warm earth tones.\nLAYOUT: Classic serif fonts, generous margins, handwritten notes.`,
+    imagePromptModifier: "Style: Rustic cookbook page, natural window lighting, wooden table surface, linen textures, warm earth tones, serif typography, recipe text integrated."
   },
   minimalist_refined: {
     id: 'minimalist_refined',
     name: 'Minimalist Refined',
     description: 'Clean, gallery-like, focus on ingredients. Think high-end Nordic cuisine.',
     visualPreviewColor: 'bg-gray-100',
-    systemInstruction: `EDITORIAL VOICE: Precise technical, minimalist refined.\nVISUAL STYLE: Cool tones, stone surfaces, sharp focus, negative space, structured plating.\nLAYOUT: Grid-based, sans-serif, lots of whitespace.`,
-    imagePromptModifier: "Style: Minimalist food photography, studio lighting, stone background, sharp focus, high contrast, negative space, structured plating, cool neutral tones."
+    systemInstruction: `EDITORIAL VOICE: Precise technical, minimalist refined.\nVISUAL STYLE: Cool tones, stone surfaces, sharp focus, negative space, structured plating.\nLAYOUT: Grid-based, sans-serif, lots of whitespace, clean lines.`,
+    imagePromptModifier: "Style: Minimalist cookbook page, studio lighting, stone background, sharp focus, high contrast, negative space, structured plating, sans-serif typography, clean layout."
   },
   editorial_studio: {
     id: 'editorial_studio',
     name: 'Editorial Studio',
     description: 'Bold, glossy, high-contrast. Think "Bon Appétit" flash photography.',
     visualPreviewColor: 'bg-pink-100',
-    systemInstruction: `EDITORIAL VOICE: Playful modern, authoritative.\nVISUAL STYLE: Hard flash, vivid colors, pop art influence, high contrast shadows.\nLAYOUT: Bold typography, magazine style.`,
-    imagePromptModifier: "Style: Editorial flash photography, hard shadows, vibrant saturated colors, pop art aesthetic, high contrast, glossy magazine style."
+    systemInstruction: `EDITORIAL VOICE: Playful modern, authoritative.\nVISUAL STYLE: Hard flash, vivid colors, pop art influence, high contrast shadows.\nLAYOUT: Bold typography, magazine style, large headers.`,
+    imagePromptModifier: "Style: Editorial cookbook page, flash photography, hard shadows, vibrant saturated colors, pop art aesthetic, high contrast, glossy magazine layout, bold typography."
   },
   playful_modern: {
     id: 'playful_modern',
@@ -35,7 +35,7 @@ export const COOKBOOK_STYLES: Record<CookbookStyleId, PublicationStyle> = {
     description: 'Colorful, approachable, everyday cooking. Think popular cooking blogs.',
     visualPreviewColor: 'bg-yellow-100',
     systemInstruction: `EDITORIAL VOICE: Playful modern, enthusiastic.\nVISUAL STYLE: Bright, airy, colorful props, action shots (pouring, sprinkling).\nLAYOUT: Friendly, rounded fonts, color blocks.`,
-    imagePromptModifier: "Style: Bright and airy food photography, colorful props, cheerful lighting, flat lay or 45 degree angle, appetizing and approachable."
+    imagePromptModifier: "Style: Bright and airy cookbook page, colorful props, cheerful lighting, flat lay, appetizing, playful fonts, modern blog aesthetic."
   }
 };
 
@@ -123,6 +123,7 @@ export const SINGLE_RECIPE_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     headnote_story: { type: Type.STRING },
+    layout_description: { type: Type.STRING, description: "Detailed visual description of how the recipe page looks, including placement of text and food images." },
     yield: { 
       type: Type.OBJECT, 
       properties: { quantity: { type: Type.NUMBER }, unit: { type: Type.STRING } },
@@ -176,7 +177,7 @@ export const SINGLE_RECIPE_SCHEMA = {
       } 
     }
   },
-  required: ["headnote_story", "yield", "time", "ingredients", "steps", "chef_notes", "image_plan"]
+  required: ["headnote_story", "layout_description", "yield", "time", "ingredients", "steps", "chef_notes", "image_plan"]
 };
 
 // --- SYSTEM PROMPTS ---
@@ -200,13 +201,14 @@ export const getCookbookBlueprintSystemPrompt = (styleId: CookbookStyleId): stri
 export const getRecipeExpansionPrompt = (styleId: CookbookStyleId, bookContext: string): string => {
   const style = getCookbookStyleById(styleId);
   return buildSystemPrompt(
-    "James Beard Award-winning Recipe Developer",
+    "James Beard Award-winning Recipe Developer & Layout Designer",
     [
       "You are writing ONE specific recipe for a larger cookbook.",
       "Adhere strictly to the book context provided below.",
-      "Generate structurally sound recipes with accurate times and logical steps."
+      "Generate structurally sound recipes with accurate times and logical steps.",
+      "Describe the visual layout ('layout_description') so an AI painter can render the FULL page (text + food) as a single image."
     ],
     style,
-    `BOOK CONTEXT:\n${bookContext}\n\n- **Culinary Logic**: Recipes must be cookable.\n- **Visual Description**: Use the 'image_plan' to describe the finished dish.\n- **Headnotes**: Write engaging intro stories.`
+    `BOOK CONTEXT:\n${bookContext}\n\n- **Culinary Logic**: Recipes must be cookable.\n- **Visual Description**: Use the 'layout_description' to describe the finished page layout, including typography and food styling.`
   );
 };

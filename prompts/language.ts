@@ -11,7 +11,7 @@ export const LANGUAGE_STYLES: Record<LanguageStyleId, PublicationStyle> = {
     description: 'Structured, clear, definition-focused. Classic classroom feel.',
     visualPreviewColor: 'bg-blue-100',
     systemInstruction: `INSTRUCTIONAL VOICE: Clear instructor, structured academic.\nLEARNING MODE: Explicit instruction.\nPRACTICE EMPHASIS: Balanced.\nVISUAL STYLE: Clean diagrams, textbook illustrations.`,
-    imagePromptModifier: "Style: Educational textbook illustration, clean vector art, infographic style, white background, clear visual communication, instructional."
+    imagePromptModifier: "Style: Educational textbook page, clean vector art, infographic style, white background, clear visual communication, instructional typography, structured layout."
   },
   immersive_story: {
     id: 'immersive_story',
@@ -19,7 +19,7 @@ export const LANGUAGE_STYLES: Record<LanguageStyleId, PublicationStyle> = {
     description: 'Learn through narrative context and dialogue.',
     visualPreviewColor: 'bg-green-100',
     systemInstruction: `INSTRUCTIONAL VOICE: Friendly guide, narrative-driven.\nLEARNING MODE: Immersion light, context-first.\nPRACTICE EMPHASIS: Recognition and comprehension.\nVISUAL STYLE: Storybook scenes, contextual illustrations.`,
-    imagePromptModifier: "Style: Digital painting, warm lighting, narrative scene, engaging characters, contextual background, soft colors, inviting."
+    imagePromptModifier: "Style: Digital painting, warm lighting, narrative scene, engaging characters, contextual background, soft colors, inviting, integrated story text."
   },
   travel_guide: {
     id: 'travel_guide',
@@ -27,7 +27,7 @@ export const LANGUAGE_STYLES: Record<LanguageStyleId, PublicationStyle> = {
     description: 'Practical phrases, cultural notes, situational learning.',
     visualPreviewColor: 'bg-orange-100',
     systemInstruction: `INSTRUCTIONAL VOICE: Helpful coach, practical.\nLEARNING MODE: Example first, situational.\nPRACTICE EMPHASIS: Production (Speaking).\nVISUAL STYLE: Travel photography style, cultural landmarks.`,
-    imagePromptModifier: "Style: Travel photography, bright natural light, cultural landmark background, street scene, vibrant colors, photorealistic."
+    imagePromptModifier: "Style: Travel photography guidebook page, bright natural light, cultural landmark background, street scene, vibrant colors, photorealistic, infographic overlays."
   },
   gamified: {
     id: 'gamified',
@@ -35,7 +35,7 @@ export const LANGUAGE_STYLES: Record<LanguageStyleId, PublicationStyle> = {
     description: 'Short bursts, quizzes, high energy, visual rewards.',
     visualPreviewColor: 'bg-purple-100',
     systemInstruction: `INSTRUCTIONAL VOICE: Playful coach, energetic.\nLEARNING MODE: Guided discovery.\nPRACTICE EMPHASIS: Recognition (Quick drills).\nVISUAL STYLE: 3D cute mascots, bright pop colors, game UI elements.`,
-    imagePromptModifier: "Style: 3D render, cute mascot character, bright pop colors, rounded shapes, gamified UI elements, cheerful, app icon aesthetic."
+    imagePromptModifier: "Style: 3D render, cute mascot character, bright pop colors, rounded shapes, gamified UI elements, cheerful, app interface aesthetic."
   }
 };
 
@@ -139,9 +139,13 @@ export const SINGLE_LESSON_SCHEMA = {
         criteria: { type: Type.ARRAY, items: { type: Type.STRING } }
       },
       required: ["assessment_type", "criteria"]
+    },
+    layout_description: {
+       type: Type.STRING,
+       description: "Visual description of the textbook page layout including diagrams and text placement for image generation."
     }
   },
-  required: ["content_blocks", "practice", "assessment"]
+  required: ["content_blocks", "practice", "assessment", "layout_description"]
 };
 
 // --- SYSTEM PROMPTS ---
@@ -164,11 +168,12 @@ export const getBlueprintSystemPrompt = (styleId: LanguageStyleId): string => {
 export const getLessonExpansionPrompt = (styleId: LanguageStyleId, courseContext: string): string => {
   const style = getLanguageStyleById(styleId);
   return buildSystemPrompt(
-    "Language Lesson Author",
+    "Language Lesson Author & Designer",
     [
       "You are writing ONE specific lesson for a larger course.",
       "Adhere strictly to the course context provided below.",
-      "Generate rich, engaging content blocks, practice exercises, and assessments."
+      "Generate rich, engaging content blocks, practice exercises, and assessments.",
+      "Describe the visual layout ('layout_description') so an AI painter can render the FULL page (text + visuals) as a single image."
     ],
     style,
     `COURSE CONTEXT:\n${courseContext}\n\nCreate content that is pedagogically sound and matches the style.`

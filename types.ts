@@ -198,6 +198,7 @@ export interface CookbookRecipe {
   ingredients: CookbookIngredient[];
   steps: CookbookStep[];
   image_plan?: Array<{ image_reference: string; placement: string; caption?: string }>;
+  layout_description?: string; // NEW: For full page generation
   chef_notes?: {
     success_tips: string[];
     common_mistakes: string[];
@@ -258,6 +259,7 @@ export interface LanguageLesson {
   content_blocks: LanguageContentBlock[];
   practice: LanguagePractice[];
   assessment: LanguageAssessment;
+  layout_description?: string; // NEW: For full page generation
   generatedImageUrl?: UrlString;
   isGeneratingImage?: boolean;
 }

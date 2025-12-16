@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LanguageState, LanguageArtifact, LanguageStyleId, LanguageLesson, LanguageUnit } from '../types';
+import { LanguageState, LanguageArtifact, LanguageLesson, LanguageStyleId } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
 import { generateMagazinePDF } from '../lib/pdf-service';
 import { useMedia } from '../hooks/use-media';
@@ -16,11 +16,11 @@ import { LessonRenderer } from './language/LessonRenderer';
 import { 
   FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, 
   CheckCircle2, Sparkles, Download, X, Upload, Palette, Languages, 
-  Plus, Trash2, Book, Users, GraduationCap, AlertCircle, Lock, RefreshCw, ChevronRight
+  Lock, RefreshCw, ChevronRight, GraduationCap, Layers
 } from 'lucide-react';
 
 const STEPS = [
-  { id: 1, title: 'Blueprint', icon: FileText, desc: 'Curriculum Scope' },
+  { id: 1, title: 'Scope', icon: FileText, desc: 'Curriculum' },
   { id: 2, title: 'Pedagogy', icon: Palette, desc: 'Teaching Style' },
   { id: 3, title: 'Immersion', icon: ImageIcon, desc: 'Visual Context' },
   { id: 4, title: 'Courseware', icon: LayoutTemplate, desc: 'Production' },
@@ -43,52 +43,16 @@ export const LanguageGenerator: React.FC = () => {
   const [activeLessonIndex, setActiveLessonIndex] = useState(0);
   const [isGeneratingLesson, setIsGeneratingLesson] = useState(false);
   
-  // --- Local State for Builder ---
-  const [courseTitle, setCourseTitle] = useState('');
-  const [targetLang, setTargetLang] = useState('');
-  const [audience, setAudience] = useState('Adult Learners');
-  const [level, setLevel] = useState('Beginner (A1)');
-  const [lessonPrompts, setLessonPrompts] = useState<string[]>(['Introduction & Greetings', '']);
-
   const { media, fileInputRef, handleFileChange, removeMedia, triggerUpload } = useMedia(true);
 
-  React.useEffect(() => {
+  useEffect(() => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
 
-  // Sync builder state to transcript for AI context
-  useEffect(() => {
-    const formattedTranscript = `
-COURSE METADATA:
-- TITLE: ${courseTitle}
-- TARGET LANGUAGE: ${targetLang}
-- AUDIENCE: ${audience}
-- PROFICIENCY LEVEL: ${level}
-
-CURRICULUM MODULES (Strictly follow this order):
-${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
-    setState(prev => ({ ...prev, transcript: formattedTranscript }));
-  }, [courseTitle, targetLang, audience, level, lessonPrompts]);
-
-  const handleAddTopic = () => {
-    setLessonPrompts([...lessonPrompts, '']);
-  };
-
-  const handleRemoveTopic = (index: number) => {
-    const newPrompts = lessonPrompts.filter((_, i) => i !== index);
-    setLessonPrompts(newPrompts.length ? newPrompts : ['']);
-  };
-
-  const handleTopicChange = (index: number, value: string) => {
-    const newPrompts = [...lessonPrompts];
-    newPrompts[index] = value;
-    setLessonPrompts(newPrompts);
-  };
-
-  // STEP 1: GENERATE BLUEPRINT (Structure Only)
+  // STEP 1: BLUEPRINT
   const handleGenerateBlueprint = async () => {
-    if (!targetLang.trim() || lessonPrompts.every(p => !p.trim())) {
-      setState(prev => ({ ...prev, error: "Please define a language and at least one module." }));
+    if (!state.transcript.trim()) {
+      setState(prev => ({ ...prev, error: "Please describe your course goals." }));
       return;
     }
     
@@ -97,28 +61,22 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
     try {
       const systemPrompt = getBlueprintSystemPrompt(state.selectedStyleId);
 
-      // Generate only the structure
       const artifact = await generateStructuredLayout<LanguageArtifact>(
         state.transcript, 
         state.images, 
         systemPrompt, 
         BLUEPRINT_SCHEMA,
-        "COURSE BLUEPRINT REQUEST"
+        "COURSE GOALS"
       );
-
-      if (!artifact || !artifact.units) {
-        throw new Error("Failed to generate valid curriculum structure.");
-      }
       
-      // Initialize units with empty content arrays for manual generation later
+      // Initialize lessons with empty content
       const unitsWithStatus = (artifact.units || []).map(unit => ({
         ...unit,
         lessons: (unit.lessons || []).map(lesson => ({
-            ...lesson,
-            content_blocks: [], 
-            practice: [],
-            assessment: { assessment_type: 'self_check' as const, criteria: [] },
-            isGeneratingImage: false 
+          ...lesson,
+          content_blocks: [],
+          practice: [],
+          isGeneratingImage: false
         }))
       }));
 
@@ -133,27 +91,26 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
       setActiveLessonIndex(0);
 
     } catch (err) {
-      console.error("Blueprint Error:", err);
+      console.error(err);
       setState(prev => ({ 
         ...prev, 
         isGeneratingPlan: false, 
-        error: err instanceof Error ? err.message : "An unexpected error occurred" 
+        error: err instanceof Error ? err.message : "Failed to generate course blueprint" 
       }));
     }
   };
 
-  // STEP 2: GENERATE SINGLE LESSON CONTENT
+  // STEP 2: BUILD LESSON
   const handleGenerateLesson = async (uIdx: number, lIdx: number) => {
     if (!state.layout) return;
-    
     setIsGeneratingLesson(true);
     const unit = state.layout.units[uIdx];
     const lesson = unit.lessons[lIdx];
 
     try {
-      // 1. Context for the AI
       const courseContext = `
-        Course: ${state.layout.metadata.title} (${state.layout.metadata.target_language})
+        Course: ${state.layout.metadata.title}
+        Target Language: ${state.layout.metadata.target_language}
         Level: ${state.layout.metadata.proficiency_level}
         Unit: ${unit.unit_title} - ${unit.unit_goal}
         Lesson: ${lesson.lesson_title}
@@ -162,16 +119,25 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
 
       const systemPrompt = getLessonExpansionPrompt(state.selectedStyleId, courseContext);
 
-      // 2. Generate Text Content
+      // 1. Generate Content
       const content = await generateStructuredLayout<Partial<LanguageLesson>>(
-        `Generate content for lesson: ${lesson.lesson_title}`, 
-        [], 
-        systemPrompt, 
+        `Create content for lesson: ${lesson.lesson_title}`,
+        [],
+        systemPrompt,
         SINGLE_LESSON_SCHEMA,
-        "LESSON CONTENT REQUEST"
+        "LESSON REQUEST"
       );
 
-      // 3. Update State with Text
+      // 2. Generate Full Page Image
+      const style = getLanguageStyleById(state.selectedStyleId);
+      
+      // Construct prompt for the visual model
+      const visualPrompt = `Full page language textbook layout. Lesson Title: ${lesson.lesson_title}. 
+      Visual Layout: ${content.layout_description}. 
+      Key text visible: "${content.content_blocks?.[0]?.content.substring(0, 50)}...".
+      Target Language: ${state.layout.metadata.target_language}.`;
+
+      // Update state with content first
       setState(prev => {
         if (!prev.layout) return prev;
         const newUnits = [...prev.layout.units];
@@ -179,33 +145,27 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
         
         newLessons[lIdx] = {
           ...newLessons[lIdx],
-          ...content, // Merge generated blocks, practice, assessment
-          isGeneratingImage: true // Start image generation flag
+          ...content,
+          isGeneratingImage: true 
         };
         
         newUnits[uIdx] = { ...newUnits[uIdx], lessons: newLessons };
         return { ...prev, layout: { ...prev.layout, units: newUnits } };
       });
 
-      // 4. Trigger Image Generation in background
-      generateLessonAsset(uIdx, lIdx, lesson.lesson_title, lesson.lesson_focus);
+      generateLessonVisual(uIdx, lIdx, visualPrompt, style.imagePromptModifier);
 
     } catch (err) {
-      console.error("Lesson Generation Error:", err);
-      // Don't kill the whole app, just alert locally if possible, or set global error
-      setState(prev => ({...prev, error: "Failed to generate lesson content. Please try again."}));
-    } finally {
-      setIsGeneratingLesson(false);
+       console.error(err);
+       setState(prev => ({...prev, error: "Lesson generation failed"}));
+       setIsGeneratingLesson(false);
     }
   };
 
-  const generateLessonAsset = async (uIdx: number, lIdx: number, title: string, focus: string) => {
+  const generateLessonVisual = async (uIdx: number, lIdx: number, prompt: string, styleModifier: string) => {
     try {
-      const style = getLanguageStyleById(state.selectedStyleId);
-      const prompt = `Educational illustration for a lesson on: ${title}. Context: ${focus}`;
+      const assetUrl = await generateVisualAsset(prompt, styleModifier, '3:4');
       
-      const assetUrl = await generateVisualAsset(prompt, style.imagePromptModifier, '16:9');
-
       setState(prev => {
         if (!prev.layout) return prev;
         const newUnits = [...prev.layout.units];
@@ -221,9 +181,8 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
         return { ...prev, layout: { ...prev.layout, units: newUnits } };
       });
     } catch (error) {
-       // Silent fail for images
-       console.log("Image gen failed", error);
-       setState(prev => {
+      console.error(error);
+      setState(prev => {
         if (!prev.layout) return prev;
         const newUnits = [...prev.layout.units];
         const newLessons = [...newUnits[uIdx].lessons];
@@ -231,6 +190,8 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
         newUnits[uIdx] = { ...newUnits[uIdx], lessons: newLessons };
         return { ...prev, layout: { ...prev.layout, units: newUnits } };
       });
+    } finally {
+      setIsGeneratingLesson(false);
     }
   };
 
@@ -238,12 +199,9 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
     if (!state.layout) return;
     const currentUnit = state.layout.units[activeUnitIndex];
     
-    // Check if we can move to next lesson in same unit
     if (activeLessonIndex < currentUnit.lessons.length - 1) {
       setActiveLessonIndex(prev => prev + 1);
-    } 
-    // Or move to next unit
-    else if (activeUnitIndex < state.layout.units.length - 1) {
+    } else if (activeUnitIndex < state.layout.units.length - 1) {
       setActiveUnitIndex(prev => prev + 1);
       setActiveLessonIndex(0);
     }
@@ -269,129 +227,22 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
   // --- RENDERERS ---
 
   const renderStep1 = () => (
-    <div className="bg-white p-8 rounded-xl shadow-lg border border-indigo-50 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-8 pb-6 border-b border-gray-100">
+    <div className="bg-white p-8 rounded-xl shadow-sm border border-blue-100 animate-in fade-in slide-in-from-right-4 duration-300">
+      <div className="flex items-center justify-between mb-4">
         <div>
-           <h2 className="text-3xl font-serif font-bold text-gray-900">Curriculum Blueprint</h2>
-           <p className="text-gray-500 mt-2 text-sm">Define the scope, audience, and modular structure of your course.</p>
+           <h2 className="text-2xl font-serif font-bold text-gray-900">Curriculum Scope</h2>
+           <p className="text-gray-500 mt-1">Describe the language, level, and audience (e.g., "Business Japanese for Beginners").</p>
         </div>
-        <div className="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center">
-            <Book className="w-6 h-6 text-indigo-600" />
-        </div>
+        <Languages className="w-8 h-8 text-blue-500" />
       </div>
-
-      <div className="grid md:grid-cols-2 gap-8 mb-8">
-         <div className="space-y-6">
-             {/* Left Column: Metadata */}
-             <div>
-                <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                    <Languages className="w-4 h-4" /> Target Language
-                </label>
-                <input
-                    type="text"
-                    className="w-full p-4 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-gray-900 font-bold"
-                    placeholder="e.g. Japanese"
-                    value={targetLang}
-                    onChange={(e) => setTargetLang(e.target.value)}
-                />
-            </div>
-
-            <div>
-                <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                    <Book className="w-4 h-4" /> Course Title
-                </label>
-                <input
-                    type="text"
-                    className="w-full p-4 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-gray-900"
-                    placeholder="e.g. Tokyo Survival Guide"
-                    value={courseTitle}
-                    onChange={(e) => setCourseTitle(e.target.value)}
-                />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-                <div>
-                    <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                        <Users className="w-4 h-4" /> Audience
-                    </label>
-                    <select
-                        className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
-                        value={audience}
-                        onChange={(e) => setAudience(e.target.value)}
-                    >
-                        <option>Adult Learners</option>
-                        <option>Young Adults</option>
-                        <option>Children (5-8)</option>
-                        <option>Business Professionals</option>
-                        <option>Travelers</option>
-                    </select>
-                </div>
-                <div>
-                    <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                        <GraduationCap className="w-4 h-4" /> Proficiency
-                    </label>
-                    <select
-                        className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
-                        value={level}
-                        onChange={(e) => setLevel(e.target.value)}
-                    >
-                        <option>Absolute Beginner (A0)</option>
-                        <option>Beginner (A1)</option>
-                        <option>Elementary (A2)</option>
-                        <option>Intermediate (B1)</option>
-                        <option>Upper Intermediate (B2)</option>
-                        <option>Advanced (C1)</option>
-                    </select>
-                </div>
-            </div>
-         </div>
-
-         <div className="space-y-4">
-            {/* Right Column: Modules */}
-             <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500">
-                    <LayoutTemplate className="w-4 h-4" /> Syllabus Modules
-                </label>
-                <span className="text-xs text-indigo-600 bg-indigo-50 px-2 py-1 rounded-full font-bold">
-                    {lessonPrompts.length} Units
-                </span>
-             </div>
-             
-             <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar bg-gray-50 p-4 rounded-xl border border-gray-100">
-                 {lessonPrompts.map((prompt, idx) => (
-                   <div key={idx} className="flex gap-3 items-center group bg-white p-2 rounded-lg shadow-sm border border-gray-100 hover:border-indigo-300 transition-colors">
-                     <div className="w-6 h-6 flex items-center justify-center bg-indigo-100 text-indigo-700 rounded text-xs font-bold shrink-0">
-                       {idx + 1}
-                     </div>
-                     <input
-                        type="text"
-                        className="flex-1 p-2 bg-transparent border-none outline-none text-sm font-medium text-gray-700 placeholder-gray-400 focus:text-gray-900"
-                        placeholder={`e.g. Ordering food at a restaurant...`}
-                        value={prompt}
-                        onChange={(e) => handleTopicChange(idx, e.target.value)}
-                     />
-                     <button 
-                       onClick={() => handleRemoveTopic(idx)}
-                       className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
-                       disabled={lessonPrompts.length === 1}
-                     >
-                       <Trash2 className="w-4 h-4" />
-                     </button>
-                   </div>
-                 ))}
-                 
-                 <button 
-                    onClick={handleAddTopic}
-                    className="w-full py-3 border-2 border-dashed border-gray-300 rounded-lg text-gray-500 hover:border-indigo-400 hover:text-indigo-600 hover:bg-white transition-all text-sm font-medium flex items-center justify-center gap-2"
-                >
-                    <Plus className="w-4 h-4" /> Add Module
-                </button>
-             </div>
-         </div>
-      </div>
-
-      <div className="flex justify-end pt-6 border-t border-gray-100">
-         <Button onClick={() => setStep(2)} disabled={!targetLang.trim() || !lessonPrompts[0].trim()}>
+      <textarea
+        className="w-full h-80 p-6 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none font-sans text-sm leading-relaxed"
+        placeholder="e.g. A survival French course for tourists visiting Paris, focusing on ordering food and asking directions..."
+        value={state.transcript}
+        onChange={(e) => setState(prev => ({ ...prev, transcript: e.target.value }))}
+      />
+      <div className="flex justify-end mt-6">
+         <Button onClick={() => setStep(2)} disabled={!state.transcript.trim()}>
             Next: Pedagogy <ArrowRight className="w-4 h-4" />
          </Button>
       </div>
@@ -399,62 +250,55 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
   );
 
   const renderStep2 = () => (
-    <div className="bg-white p-8 rounded-xl shadow-lg border border-indigo-50 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-8 pb-6 border-b border-gray-100">
+    <div className="bg-white p-8 rounded-xl shadow-sm border border-blue-100 animate-in fade-in slide-in-from-right-4 duration-300">
+      <div className="flex items-center justify-between mb-8">
         <div>
-           <h2 className="text-3xl font-serif font-bold text-gray-900">Pedagogical Method</h2>
-           <p className="text-gray-500 mt-2 text-sm">Select the instructional design and visual aesthetic for the course.</p>
+           <h2 className="text-2xl font-serif font-bold text-gray-900">Teaching Style</h2>
+           <p className="text-gray-500 mt-1">Select the pedagogical approach.</p>
         </div>
-        <Palette className="w-12 h-12 text-indigo-500 bg-indigo-50 rounded-xl p-3" />
+        <Palette className="w-8 h-8 text-blue-500" />
       </div>
 
-      <div className="grid md:grid-cols-2 gap-6">
+      <div className="grid md:grid-cols-2 gap-4">
         {Object.values(LANGUAGE_STYLES).map((style) => (
           <div 
             key={style.id}
             onClick={() => setState(prev => ({ ...prev, selectedStyleId: style.id as LanguageStyleId }))}
-            className={`p-6 rounded-xl border-2 cursor-pointer transition-all hover:scale-[1.01] hover:shadow-md ${
+            className={`p-6 rounded-lg border-2 cursor-pointer transition-all hover:scale-[1.02] ${
               state.selectedStyleId === style.id 
-                ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-600' 
-                : 'border-gray-200 hover:border-gray-300 bg-white'
+                ? 'border-blue-500 bg-blue-50' 
+                : 'border-gray-200 hover:border-gray-300'
             }`}
           >
-            <div className={`w-full h-32 mb-6 rounded-lg ${style.visualPreviewColor} opacity-30`} />
-            <div className="flex items-center justify-between mb-2">
-                <h3 className="font-serif font-bold text-xl text-gray-900">{style.name}</h3>
-                {state.selectedStyleId === style.id && <CheckCircle2 className="w-5 h-5 text-indigo-600" />}
-            </div>
-            <p className="text-sm text-gray-600 leading-relaxed mb-4">{style.description}</p>
-            <div className="flex flex-wrap gap-2">
-                 <span className="text-[10px] uppercase font-bold bg-white border border-gray-200 px-2 py-1 rounded text-gray-500">Visuals</span>
-                 <span className="text-[10px] uppercase font-bold bg-white border border-gray-200 px-2 py-1 rounded text-gray-500">Structure</span>
-            </div>
+            <div className={`w-full h-24 mb-4 rounded-md ${style.visualPreviewColor} opacity-20`} />
+            <h3 className="font-serif font-bold text-lg text-gray-900 mb-2">{style.name}</h3>
+            <p className="text-sm text-gray-600 leading-relaxed">{style.description}</p>
           </div>
         ))}
       </div>
 
-      <div className="flex justify-between mt-8 pt-6 border-t border-gray-100">
+      <div className="flex justify-between mt-8">
          <Button variant="secondary" onClick={() => setStep(1)}>
             <ArrowLeft className="w-4 h-4" /> Back
          </Button>
          <Button onClick={() => setStep(3)}>
-            Next: Context <ArrowRight className="w-4 h-4" />
+            Next: Immersion <ArrowRight className="w-4 h-4" />
          </Button>
       </div>
     </div>
   );
 
   const renderStep3 = () => (
-    <div className="bg-white p-8 rounded-xl shadow-lg border border-indigo-50 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-8 pb-6 border-b border-gray-100">
+    <div className="bg-white p-8 rounded-xl shadow-sm border border-blue-100 animate-in fade-in slide-in-from-right-4 duration-300">
+      <div className="flex items-center justify-between mb-6">
         <div>
-           <h2 className="text-3xl font-serif font-bold text-gray-900">Visual Context</h2>
-           <p className="text-gray-500 mt-2 text-sm">Enhance learning with specific reference imagery (Optional).</p>
+           <h2 className="text-2xl font-serif font-bold text-gray-900">Contextual Imagery</h2>
+           <p className="text-gray-500 mt-1">Optional: Upload images for cultural context.</p>
         </div>
-        <div className="flex gap-3">
-            <Button variant="outline" onClick={triggerUpload}>
-                <Upload className="w-4 h-4" /> Upload
-            </Button>
+        <div className="text-right">
+          <Button variant="outline" onClick={triggerUpload}>
+            <Upload className="w-4 h-4" /> Upload
+          </Button>
         </div>
       </div>
       
@@ -470,59 +314,37 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
       {state.images.length === 0 ? (
         <div 
           onClick={triggerUpload}
-          className="border-2 border-dashed border-gray-300 rounded-xl h-72 flex flex-col items-center justify-center text-gray-400 cursor-pointer hover:bg-gray-50 hover:border-indigo-300 transition-all group"
+          className="border-2 border-dashed border-gray-300 rounded-lg h-64 flex flex-col items-center justify-center text-gray-400 cursor-pointer hover:bg-gray-50 transition-colors"
         >
-          <div className="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-             <Sparkles className="w-8 h-8 text-indigo-500" />
-          </div>
-          <span className="font-bold text-gray-900 text-lg">AI-Powered Visuals Active</span>
-          <p className="text-sm mt-2 text-gray-500 max-w-sm text-center leading-relaxed">
-            The AI is configured to generate culturally accurate and pedagogically relevant illustrations for each lesson automatically.
-          </p>
+          <Sparkles className="w-12 h-12 mb-3 text-blue-500" />
+          <span className="font-medium text-gray-900">AI Context Generation</span>
+          <span className="text-sm mt-2 text-gray-500 max-w-sm text-center">
+            The AI will generate culturally accurate illustrations and diagrams for each lesson.
+          </span>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 max-h-[400px] overflow-y-auto pr-2">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-h-[400px] overflow-y-auto pr-2">
           {state.images.map((img, idx) => (
-            <div key={idx} className="relative group aspect-square rounded-xl overflow-hidden shadow-md border border-gray-200">
+            <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden shadow-sm">
               <img src={img.previewUrl} alt="upload" className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
               <button
                 onClick={() => removeMedia(idx)}
-                className="absolute top-2 right-2 bg-white text-red-500 rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-red-50"
+                className="absolute top-2 right-2 bg-white text-red-500 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-red-50"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3 h-3" />
               </button>
             </div>
           ))}
-          <div 
-            onClick={triggerUpload}
-            className="aspect-square rounded-xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 cursor-pointer hover:bg-gray-50 hover:border-indigo-300 transition-all"
-          >
-             <Plus className="w-8 h-8 mb-2" />
-             <span className="text-xs font-bold uppercase tracking-wide">Add Reference</span>
-          </div>
         </div>
       )}
 
-      <div className="flex flex-col mt-8 pt-6 border-t border-gray-100">
-         {state.error && (
-            <div className="mb-4 p-4 bg-red-50 text-red-600 rounded-lg flex items-center gap-2 border border-red-100">
-                <AlertCircle className="w-5 h-5 shrink-0" />
-                <span className="text-sm font-medium">{state.error}</span>
-            </div>
-         )}
-         <div className="flex justify-between w-full">
-            <Button variant="secondary" onClick={() => setStep(2)}>
-                <ArrowLeft className="w-4 h-4" /> Back
-            </Button>
-            <Button 
-                onClick={handleGenerateBlueprint} 
-                isLoading={state.isGeneratingPlan}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-200"
-            >
-                <Sparkles className="w-4 h-4" /> Generate Course Plan
-            </Button>
-         </div>
+      <div className="flex justify-between mt-8">
+         <Button variant="secondary" onClick={() => setStep(2)}>
+            <ArrowLeft className="w-4 h-4" /> Back
+         </Button>
+         <Button onClick={handleGenerateBlueprint} isLoading={state.isGeneratingPlan}>
+            <Sparkles className="w-4 h-4" /> Generate Blueprint
+         </Button>
       </div>
     </div>
   );
@@ -539,16 +361,17 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
           
           {/* SIDEBAR NAVIGATION */}
           <div className="w-80 shrink-0 bg-white rounded-xl shadow-lg border border-gray-100 flex flex-col overflow-hidden">
-             <div className="p-4 border-b border-gray-100 bg-gray-50">
+             <div className="p-4 border-b border-gray-100 bg-blue-50">
                 <h3 className="font-serif font-bold text-gray-900">{state.layout.metadata.title}</h3>
-                <p className="text-xs text-gray-500 mt-1 uppercase tracking-wider">{state.layout.metadata.proficiency_level}</p>
+                <p className="text-xs text-blue-700 mt-1 uppercase tracking-wider">{state.layout.metadata.proficiency_level}</p>
              </div>
              
              <div className="flex-1 overflow-y-auto p-2 space-y-4">
                {state.layout.units.map((unit, uIdx) => (
                  <div key={uIdx}>
-                    <div className="px-3 py-2 text-xs font-bold text-indigo-600 uppercase tracking-widest sticky top-0 bg-white z-10">
-                       Module {unit.unit_number}
+                    <div className="px-3 py-2 text-xs font-bold text-blue-600 uppercase tracking-widest sticky top-0 bg-white z-10 flex items-center justify-between">
+                       <span>Unit {unit.unit_number}</span>
+                       <GraduationCap className="w-3 h-3 opacity-50" />
                     </div>
                     <div className="space-y-1">
                       {unit.lessons.map((lesson, lIdx) => {
@@ -561,15 +384,15 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
                             onClick={() => { setActiveUnitIndex(uIdx); setActiveLessonIndex(lIdx); }}
                             className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all flex items-center justify-between group ${
                               isActive 
-                                ? 'bg-indigo-600 text-white shadow-md' 
+                                ? 'bg-blue-600 text-white shadow-md' 
                                 : 'hover:bg-gray-100 text-gray-600'
                             }`}
                           >
-                            <span className="truncate font-medium">{lesson.lesson_number}. {lesson.lesson_title}</span>
+                            <span className="truncate font-serif">{lesson.lesson_title}</span>
                             {hasContent ? (
-                              <CheckCircle2 className={`w-3 h-3 ${isActive ? 'text-indigo-200' : 'text-green-500'}`} />
+                              <CheckCircle2 className={`w-3 h-3 ${isActive ? 'text-blue-200' : 'text-green-500'}`} />
                             ) : (
-                              <div className={`w-2 h-2 rounded-full ${isActive ? 'bg-indigo-400' : 'bg-gray-200'}`} />
+                              <div className={`w-2 h-2 rounded-full ${isActive ? 'bg-blue-400' : 'bg-gray-200'}`} />
                             )}
                           </button>
                         );
@@ -601,30 +424,30 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
           {/* MAIN CONTENT AREA */}
           <div className="flex-1 flex flex-col gap-4 h-full">
              
-             {/* Toolbar / Actions */}
+             {/* Toolbar */}
              <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
-                   <span className="bg-indigo-100 text-indigo-700 px-2 py-1 rounded text-xs font-bold uppercase">
-                      Module {activeUnit.unit_number}
+                   <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-bold uppercase">
+                      Unit {activeUnit.unit_number}
                    </span>
                    <span className="text-gray-400 text-sm">/</span>
-                   <span className="font-bold text-gray-900 text-sm">Lesson {activeLesson.lesson_number}</span>
+                   <span className="font-bold text-gray-900 text-sm font-serif">{activeLesson.lesson_title}</span>
                 </div>
 
                 <div className="flex gap-2">
                   {!isCompleted && !isGeneratingLesson && (
                     <Button 
                       onClick={() => handleGenerateLesson(activeUnitIndex, activeLessonIndex)}
-                      className="bg-indigo-600 hover:bg-indigo-700 h-9 text-xs"
+                      className="bg-blue-600 hover:bg-blue-700 h-9 text-xs"
                     >
-                      <Sparkles className="w-3 h-3" /> Generate Lesson Content
+                      <Sparkles className="w-3 h-3" /> Design Lesson
                     </Button>
                   )}
                   
                   {isGeneratingLesson && (
-                    <div className="flex items-center gap-2 text-indigo-600 text-sm font-bold bg-indigo-50 px-4 py-2 rounded-lg animate-pulse">
+                    <div className="flex items-center gap-2 text-blue-600 text-sm font-bold bg-blue-50 px-4 py-2 rounded-lg animate-pulse">
                        <RefreshCw className="w-4 h-4 animate-spin" />
-                       Writing Lesson...
+                       Creating Material...
                     </div>
                   )}
 
@@ -641,21 +464,21 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
                         onClick={handleApproveAndNext}
                         className="bg-green-600 hover:bg-green-700 h-9 text-xs"
                       >
-                        Approve & Next <ChevronRight className="w-3 h-3" />
+                        Next Lesson <ChevronRight className="w-3 h-3" />
                       </Button>
                     </>
                   )}
                 </div>
              </div>
 
-             {/* Lesson Viewport */}
-             <div className="flex-1 overflow-y-auto bg-gray-100/50 rounded-xl p-8 border border-gray-200 flex justify-center">
+             {/* Viewport */}
+             <div className="flex-1 overflow-y-auto bg-gray-100 rounded-xl p-8 border border-gray-200 flex justify-center">
                  {activeLesson ? (
                     <div className={!isCompleted && !isGeneratingLesson ? "opacity-50 grayscale blur-[1px] transition-all" : "transition-all"}>
                         <LessonRenderer 
                           key={`${activeUnitIndex}-${activeLessonIndex}`} 
                           lesson={activeLesson} 
-                          unitTitle={`Module ${activeUnit.unit_number}: ${activeUnit.unit_title}`}
+                          unitTitle={activeUnit.unit_title}
                         />
                     </div>
                  ) : (
@@ -665,17 +488,17 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
                  {/* Empty State Overlay */}
                  {!isCompleted && !isGeneratingLesson && (
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
-                       <div className="bg-white p-6 rounded-2xl shadow-xl border border-indigo-100 flex flex-col items-center max-w-sm">
-                          <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mb-4">
-                             <Lock className="w-6 h-6 text-indigo-600" />
+                       <div className="bg-white p-6 rounded-2xl shadow-xl border border-blue-100 flex flex-col items-center max-w-sm">
+                          <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                             <Layers className="w-6 h-6 text-blue-600" />
                           </div>
-                          <h4 className="font-bold text-gray-900 mb-2">Lesson Content Locked</h4>
-                          <p className="text-sm text-gray-500 mb-6">Generate the detailed curriculum content for this lesson to proceed.</p>
+                          <h4 className="font-bold text-gray-900 mb-2">Lesson Plan Empty</h4>
+                          <p className="text-sm text-gray-500 mb-6">Generate the full textbook layout, exercises, and assessments.</p>
                           <Button 
                             onClick={() => handleGenerateLesson(activeUnitIndex, activeLessonIndex)}
-                            className="bg-indigo-600 hover:bg-indigo-700 w-full"
+                            className="bg-blue-600 hover:bg-blue-700 w-full"
                           >
-                            <Sparkles className="w-4 h-4" /> Generate Now
+                            <Sparkles className="w-4 h-4" /> Start Lesson
                           </Button>
                        </div>
                     </div>
@@ -700,14 +523,14 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
                         <div key={s.id} className="flex flex-col items-center bg-transparent group cursor-default">
                             <div 
                                 className={`w-12 h-12 rounded-2xl flex items-center justify-center border-2 transition-all duration-500 shadow-sm ${
-                                    isActive ? 'bg-indigo-600 border-indigo-600 text-white scale-110 shadow-indigo-200' : 
+                                    isActive ? 'bg-blue-600 border-blue-600 text-white scale-110 shadow-blue-200' : 
                                     isCompleted ? 'bg-emerald-500 border-emerald-500 text-white' : 
                                     'bg-white border-gray-200 text-gray-400'
                                 }`}
                             >
                                 {isCompleted ? <CheckCircle2 className="w-6 h-6" /> : <s.icon className="w-5 h-5" />}
                             </div>
-                            <span className={`mt-3 text-xs font-bold uppercase tracking-wider transition-colors ${isActive ? 'text-indigo-900' : 'text-gray-400'}`}>
+                            <span className={`mt-3 text-xs font-bold uppercase tracking-wider transition-colors ${isActive ? 'text-blue-900' : 'text-gray-400'}`}>
                                 {s.title}
                             </span>
                         </div>

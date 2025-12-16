@@ -16,7 +16,7 @@ import { RecipeRenderer } from './cookbook/RecipeRenderer';
 import { 
   FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, 
   CheckCircle2, Sparkles, Download, X, Upload, Palette, ChefHat, 
-  Lock, RefreshCw, ChevronRight, UtensilsCrossed
+  Lock, RefreshCw, ChevronRight, UtensilsCrossed, Layers
 } from 'lucide-react';
 
 const STEPS = [
@@ -149,23 +149,29 @@ export const CookbookGenerator: React.FC = () => {
         return { ...prev, layout: { ...prev.layout, chapters: newChapters } };
       });
 
-      // 4. Trigger Image Generation
-      generateRecipeAsset(cIdx, rIdx, recipe.title, content.image_plan?.[0]?.caption || recipe.title);
+      // 4. Trigger Full Page Image Generation
+      const style = getCookbookStyleById(state.selectedStyleId);
+      
+      // Construct a rich visual prompt that includes the ingredients and layout
+      const ingList = content.ingredients?.slice(0, 5).map(i => i.item).join(', ') + '...';
+      const visualPrompt = `Full page cookbook layout. Recipe: ${recipe.title}. 
+      Visual Layout: ${content.layout_description}. 
+      Show title text "${recipe.title}". 
+      Include visible text for ingredients: ${ingList}.
+      Food styling: ${content.image_plan?.[0]?.caption}`;
+
+      generateRecipeAsset(cIdx, rIdx, visualPrompt, style.imagePromptModifier);
 
     } catch (err) {
       console.error("Recipe Gen Error:", err);
       setState(prev => ({...prev, error: "Failed to generate recipe content."}));
-    } finally {
       setIsGeneratingRecipe(false);
     }
   };
 
-  const generateRecipeAsset = async (cIdx: number, rIdx: number, title: string, caption: string) => {
+  const generateRecipeAsset = async (cIdx: number, rIdx: number, prompt: string, styleModifier: string) => {
     try {
-      const style = getCookbookStyleById(state.selectedStyleId);
-      const prompt = `${caption}. Recipe: ${title}`;
-      
-      const assetUrl = await generateVisualAsset(prompt, style.imagePromptModifier, '4:3');
+      const assetUrl = await generateVisualAsset(prompt, styleModifier, '3:4');
 
       setState(prev => {
         if (!prev.layout) return prev;
@@ -183,7 +189,7 @@ export const CookbookGenerator: React.FC = () => {
       });
 
     } catch (error) {
-      console.error(`Failed to generate asset for recipe ${title}`, error);
+      console.error(`Failed to generate asset`, error);
       setState(prev => {
         if (!prev.layout) return prev;
         const newChapters = [...prev.layout.chapters];
@@ -192,6 +198,8 @@ export const CookbookGenerator: React.FC = () => {
         newChapters[cIdx] = { ...newChapters[cIdx], recipes: newRecipes };
         return { ...prev, layout: { ...prev.layout, chapters: newChapters } };
       });
+    } finally {
+        setIsGeneratingRecipe(false);
     }
   };
 
@@ -475,7 +483,7 @@ export const CookbookGenerator: React.FC = () => {
              </div>
 
              {/* Recipe Viewport */}
-             <div className="flex-1 overflow-y-auto bg-gray-100/50 rounded-xl p-8 border border-gray-200 flex justify-center">
+             <div className="flex-1 overflow-y-auto bg-gray-100 rounded-xl p-8 border border-gray-200 flex justify-center">
                  {activeRecipe ? (
                     <div className={!isCompleted && !isGeneratingRecipe ? "opacity-50 grayscale blur-[1px] transition-all" : "transition-all"}>
                         <RecipeRenderer 
@@ -493,10 +501,10 @@ export const CookbookGenerator: React.FC = () => {
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
                        <div className="bg-white p-6 rounded-2xl shadow-xl border border-amber-100 flex flex-col items-center max-w-sm">
                           <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center mb-4">
-                             <Lock className="w-6 h-6 text-amber-600" />
+                             <Layers className="w-6 h-6 text-amber-600" />
                           </div>
                           <h4 className="font-bold text-gray-900 mb-2">Recipe Concept Locked</h4>
-                          <p className="text-sm text-gray-500 mb-6">Generate the full ingredients list and instructions to unlock this page.</p>
+                          <p className="text-sm text-gray-500 mb-6">Generate the full page layout including ingredients and instructions.</p>
                           <Button 
                             onClick={() => handleGenerateRecipe(activeChapterIndex, activeRecipeIndex)}
                             className="bg-amber-600 hover:bg-amber-700 w-full"
