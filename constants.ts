@@ -10,7 +10,7 @@ TASK
 REQUIREMENTS
 - **Cover Page**: Must be Page 1. Needs a strong, symbolic image reference.
 - **Editorial Structure**: Follow a narrative arc (Opening Spread -> Features -> Deep Dives -> Closing).
-- **Visuals**: Define placement (full-bleed, half, inset) and write highly detailed, artistic image prompts for "Nano Banana Pro" in the 'image_reference' field. Describe lighting, style (e.g., "Cinematic lighting, 35mm film grain, minimalist Bauhaus composition"), and subject.
+- **Visuals**: Define placement (full-bleed, half, inset) and write highly detailed, artistic image prompts. Describe lighting, style (e.g., "Cinematic lighting, 35mm film grain, minimalist Bauhaus composition"), and subject.
 - **Content**: Summarize and rewrite the transcript into polished, publication-ready editorial copy.
 
 OUTPUT
