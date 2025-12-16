@@ -13,10 +13,10 @@ import {
 } from '../prompts/comic';
 import { Button } from './ui/Button';
 import { ComicPageRenderer } from './comic/ComicPageRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Layers, RefreshCw, Lock, ChevronRight } from 'lucide-react';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Layers, RefreshCw, Lock, ChevronRight, Plus, Trash2 } from 'lucide-react';
 
 const STEPS = [
-  { id: 1, title: 'Script', icon: FileText, desc: 'Story Input' },
+  { id: 1, title: 'Blueprint', icon: FileText, desc: 'Structure' },
   { id: 2, title: 'Style', icon: Palette, desc: 'Art Direction' },
   { id: 3, title: 'Reference', icon: ImageIcon, desc: 'Character/Setting' },
   { id: 4, title: 'Production', icon: LayoutTemplate, desc: 'Builder' },
@@ -32,6 +32,15 @@ export const ComicGenerator: React.FC = () => {
     layout: null,
     error: null,
   });
+  
+  // Step 1 Form State
+  const [formData, setFormData] = useState({
+    title: '',
+    genre: 'Superhero',
+    mainCharacter: '',
+    storyBeats: ['Introduction', 'Inciting Incident']
+  });
+
   const [isExporting, setIsExporting] = useState(false);
   
   // Interactive Generation State
@@ -43,6 +52,35 @@ export const ComicGenerator: React.FC = () => {
   React.useEffect(() => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
+
+  // Update transcript based on form data when moving to next step
+  const handleNextStep = () => {
+    const structuredTranscript = `
+      Title: ${formData.title}
+      Genre: ${formData.genre}
+      Main Character: ${formData.mainCharacter}
+      Story Beats:
+      ${formData.storyBeats.map((beat, i) => `${i + 1}. ${beat}`).join('\n')}
+    `;
+    setState(prev => ({ ...prev, transcript: structuredTranscript }));
+    setStep(prev => prev + 1);
+  };
+
+  const addModule = () => {
+    setFormData(prev => ({ ...prev, storyBeats: [...prev.storyBeats, ''] }));
+  };
+
+  const updateModule = (index: number, value: string) => {
+    const newBeats = [...formData.storyBeats];
+    newBeats[index] = value;
+    setFormData(prev => ({ ...prev, storyBeats: newBeats }));
+  };
+
+  const removeModule = (index: number) => {
+    if (formData.storyBeats.length <= 1) return;
+    const newBeats = formData.storyBeats.filter((_, i) => i !== index);
+    setFormData(prev => ({ ...prev, storyBeats: newBeats }));
+  };
 
   // STEP 1: BLUEPRINT
   const handleGenerateBlueprint = async () => {
@@ -118,24 +156,22 @@ export const ComicGenerator: React.FC = () => {
       );
 
       // 3. Trigger Full Page Image Generation
-      // We construct a rich prompt describing the whole page layout
       const style = getComicStyleById(state.selectedStyleId);
       
-      // Flatten the panel descriptions into one cohesive visual prompt
       const panelsDesc = content.panels?.map(p => 
         `Panel ${p.panel_number}: ${p.description} (Action: ${p.action}, Text: "${p.dialogue}")`
       ).join('; ');
       
       const visualPrompt = `Full comic book page layout. ${panelsDesc}. Layout style: ${content.layout_notes?.panel_flow}.`;
 
-      // 4. Update State with Content + Loading Flag for Image
+      // 4. Update State
       setState(prev => {
         if (!prev.layout) return prev;
         const newPages = [...prev.layout.pages];
         newPages[pIdx] = {
           ...newPages[pIdx],
           ...content,
-          isGenerating: true // Using generic flag for image loading
+          isGenerating: true
         };
         return { ...prev, layout: { ...prev.layout, pages: newPages } };
       });
@@ -152,7 +188,6 @@ export const ComicGenerator: React.FC = () => {
 
   const generatePageVisual = async (pIdx: number, prompt: string, styleModifier: string) => {
     try {
-      // Requesting '3:4' aspect ratio for a full comic page
       const assetUrl = await generateVisualAsset(prompt, styleModifier, '3:4');
 
       setState(prev => {
@@ -199,21 +234,91 @@ export const ComicGenerator: React.FC = () => {
 
   const renderStep1 = () => (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-comic-200 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-8 border-b border-gray-100 pb-4">
         <div>
-           <h2 className="text-2xl font-display text-gray-900 tracking-wide">The Story Script</h2>
-           <p className="text-gray-500 mt-1 font-comic text-sm">Paste your plot summary, dialogue, or raw concept.</p>
+           <h2 className="text-2xl font-display text-gray-900 tracking-wide">Comic Blueprint</h2>
+           <p className="text-gray-500 mt-1 font-comic text-sm">Define the scope, genre, and key beats of your story.</p>
         </div>
         <FileText className="w-8 h-8 text-comic-900" />
       </div>
-      <textarea
-        className="w-full h-80 p-6 border border-gray-200 rounded-lg focus:ring-2 focus:ring-comic-900 focus:border-transparent outline-none resize-none font-sans text-sm leading-relaxed"
-        placeholder="e.g. A cyberpunk detective enters a rainy noodle shop..."
-        value={state.transcript}
-        onChange={(e) => setState(prev => ({ ...prev, transcript: e.target.value }))}
-      />
-      <div className="flex justify-end mt-6">
-         <Button onClick={() => setStep(2)} disabled={!state.transcript.trim()}>
+      
+      <div className="grid md:grid-cols-2 gap-8 mb-8">
+        <div className="space-y-4">
+           <div>
+             <label className="block text-sm font-bold text-gray-700 mb-2 font-comic uppercase">Comic Title</label>
+             <input 
+               className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-comic-900 focus:border-transparent outline-none font-sans"
+               placeholder="e.g. The Neon Detective"
+               value={formData.title}
+               onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+             />
+           </div>
+           <div>
+             <label className="block text-sm font-bold text-gray-700 mb-2 font-comic uppercase">Genre</label>
+             <select 
+               className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-comic-900 outline-none font-sans bg-white"
+               value={formData.genre}
+               onChange={(e) => setFormData(prev => ({ ...prev, genre: e.target.value }))}
+             >
+               <option value="Superhero">Superhero</option>
+               <option value="Sci-Fi">Sci-Fi / Cyberpunk</option>
+               <option value="Noir">Noir / Mystery</option>
+               <option value="Fantasy">Fantasy</option>
+               <option value="Slice of Life">Slice of Life</option>
+               <option value="Horror">Horror</option>
+             </select>
+           </div>
+           <div>
+             <label className="block text-sm font-bold text-gray-700 mb-2 font-comic uppercase">Main Character</label>
+             <input 
+               className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-comic-900 focus:border-transparent outline-none font-sans"
+               placeholder="e.g. Jack Bolt, a retired speedster"
+               value={formData.mainCharacter}
+               onChange={(e) => setFormData(prev => ({ ...prev, mainCharacter: e.target.value }))}
+             />
+           </div>
+        </div>
+
+        <div>
+           <div className="flex justify-between items-center mb-2">
+             <label className="block text-sm font-bold text-gray-700 font-comic uppercase">Story Beats (Modules)</label>
+             <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">{formData.storyBeats.length} Beats</span>
+           </div>
+           
+           <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+             {formData.storyBeats.map((beat, idx) => (
+               <div key={idx} className="flex gap-2 group animate-in slide-in-from-bottom-2 duration-300">
+                 <div className="flex items-center justify-center w-8 h-10 bg-gray-100 rounded-l-lg text-gray-400 font-comic text-xs shrink-0">
+                   {idx + 1}
+                 </div>
+                 <input 
+                   className="flex-1 p-2 border-y border-r border-gray-200 rounded-r-lg focus:ring-2 focus:ring-comic-900 outline-none font-sans text-sm"
+                   placeholder={`Beat ${idx + 1} description...`}
+                   value={beat}
+                   onChange={(e) => updateModule(idx, e.target.value)}
+                 />
+                 <button 
+                   onClick={() => removeModule(idx)}
+                   className="p-2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"
+                   disabled={formData.storyBeats.length <= 1}
+                 >
+                   <Trash2 className="w-4 h-4" />
+                 </button>
+               </div>
+             ))}
+           </div>
+           
+           <button 
+             onClick={addModule}
+             className="mt-4 w-full py-2 border-2 border-dashed border-gray-200 rounded-lg text-gray-500 font-comic text-xs uppercase hover:border-comic-900 hover:text-comic-900 transition-colors flex items-center justify-center gap-2"
+           >
+             <Plus className="w-4 h-4" /> Add Story Beat
+           </button>
+        </div>
+      </div>
+
+      <div className="flex justify-end pt-4 border-t border-gray-100">
+         <Button onClick={handleNextStep} disabled={!formData.title.trim()}>
             Next: Style <ArrowRight className="w-4 h-4" />
          </Button>
       </div>

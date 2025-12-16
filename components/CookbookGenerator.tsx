@@ -16,11 +16,11 @@ import { RecipeRenderer } from './cookbook/RecipeRenderer';
 import { 
   FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, 
   CheckCircle2, Sparkles, Download, X, Upload, Palette, ChefHat, 
-  Lock, RefreshCw, ChevronRight, UtensilsCrossed, Layers
+  Lock, RefreshCw, ChevronRight, UtensilsCrossed, Layers, Plus, Trash2
 } from 'lucide-react';
 
 const STEPS = [
-  { id: 1, title: 'Concept', icon: FileText, desc: 'Cuisine Focus' },
+  { id: 1, title: 'Concept', icon: FileText, desc: 'Planning' },
   { id: 2, title: 'Aesthetic', icon: Palette, desc: 'Visual Style' },
   { id: 3, title: 'Reference', icon: ImageIcon, desc: 'Photos' },
   { id: 4, title: 'Production', icon: LayoutTemplate, desc: 'Recipes' },
@@ -36,6 +36,15 @@ export const CookbookGenerator: React.FC = () => {
     layout: null,
     error: null,
   });
+  
+  // Step 1 Form State
+  const [formData, setFormData] = useState({
+    title: '',
+    cuisine: 'Modern American',
+    dietary: 'None',
+    chapters: ['Starters & Snacks', 'Mains', 'Sweet Endings']
+  });
+
   const [isExporting, setIsExporting] = useState(false);
   
   // Interactive Generation State
@@ -48,6 +57,35 @@ export const CookbookGenerator: React.FC = () => {
   React.useEffect(() => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
+
+  // Update transcript based on form data when moving to next step
+  const handleNextStep = () => {
+    const structuredTranscript = `
+      Cookbook Title: ${formData.title}
+      Cuisine Focus: ${formData.cuisine}
+      Dietary Restrictions: ${formData.dietary}
+      Chapters (Modules):
+      ${formData.chapters.map((chap, i) => `${i + 1}. ${chap}`).join('\n')}
+    `;
+    setState(prev => ({ ...prev, transcript: structuredTranscript }));
+    setStep(prev => prev + 1);
+  };
+
+  const addModule = () => {
+    setFormData(prev => ({ ...prev, chapters: [...prev.chapters, ''] }));
+  };
+
+  const updateModule = (index: number, value: string) => {
+    const newChapters = [...formData.chapters];
+    newChapters[index] = value;
+    setFormData(prev => ({ ...prev, chapters: newChapters }));
+  };
+
+  const removeModule = (index: number) => {
+    if (formData.chapters.length <= 1) return;
+    const newChapters = formData.chapters.filter((_, i) => i !== index);
+    setFormData(prev => ({ ...prev, chapters: newChapters }));
+  };
 
   // STEP 1: GENERATE BLUEPRINT (Structure Only)
   const handleGenerateBlueprint = async () => {
@@ -239,21 +277,90 @@ export const CookbookGenerator: React.FC = () => {
 
   const renderStep1 = () => (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-amber-100 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-8 border-b border-gray-100 pb-4">
         <div>
            <h2 className="text-2xl font-serif font-bold text-gray-900">Culinary Concept</h2>
-           <p className="text-gray-500 mt-1">What type of cookbook are we making? (e.g. Italian Peasant, Vegan Sci-Fi)</p>
+           <p className="text-gray-500 mt-1">Define the cuisine, style, and structure of your cookbook.</p>
         </div>
         <ChefHat className="w-8 h-8 text-amber-500" />
       </div>
-      <textarea
-        className="w-full h-80 p-6 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent outline-none resize-none font-sans text-sm leading-relaxed"
-        placeholder="e.g. A collection of cozy soups for rainy days, featuring rustic breads..."
-        value={state.transcript}
-        onChange={(e) => setState(prev => ({ ...prev, transcript: e.target.value }))}
-      />
-      <div className="flex justify-end mt-6">
-         <Button onClick={() => setStep(2)} disabled={!state.transcript.trim()}>
+
+      <div className="grid md:grid-cols-2 gap-8 mb-8">
+         <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Cookbook Title</label>
+              <input 
+                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent outline-none font-sans"
+                placeholder="e.g. The Rustic Kitchen"
+                value={formData.title}
+                onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Cuisine Focus</label>
+              <input 
+                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent outline-none font-sans"
+                placeholder="e.g. Tuscan, Modern Vegan, French Pastry"
+                value={formData.cuisine}
+                onChange={(e) => setFormData(prev => ({ ...prev, cuisine: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Dietary Scope</label>
+              <select 
+                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none font-sans bg-white"
+                value={formData.dietary}
+                onChange={(e) => setFormData(prev => ({ ...prev, dietary: e.target.value }))}
+              >
+                <option value="None">Standard / Omnivore</option>
+                <option value="Vegetarian">Vegetarian</option>
+                <option value="Vegan">Vegan</option>
+                <option value="Gluten-Free">Gluten-Free</option>
+                <option value="Keto/Paleo">Keto / Paleo</option>
+              </select>
+            </div>
+         </div>
+
+         <div>
+            <div className="flex justify-between items-center mb-2">
+              <label className="block text-sm font-bold text-gray-700 font-serif uppercase">Book Chapters (Modules)</label>
+              <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">{formData.chapters.length} Chapters</span>
+            </div>
+            
+            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+              {formData.chapters.map((chap, idx) => (
+                <div key={idx} className="flex gap-2 group animate-in slide-in-from-bottom-2 duration-300">
+                  <div className="flex items-center justify-center w-8 h-10 bg-gray-100 rounded-l-lg text-gray-400 font-serif text-xs shrink-0">
+                    {idx + 1}
+                  </div>
+                  <input 
+                    className="flex-1 p-2 border-y border-r border-gray-200 rounded-r-lg focus:ring-2 focus:ring-amber-500 outline-none font-sans text-sm"
+                    placeholder={`Chapter ${idx + 1}...`}
+                    value={chap}
+                    onChange={(e) => updateModule(idx, e.target.value)}
+                  />
+                  <button 
+                    onClick={() => removeModule(idx)}
+                    className="p-2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"
+                    disabled={formData.chapters.length <= 1}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            
+            <button 
+              onClick={addModule}
+              className="mt-4 w-full py-2 border-2 border-dashed border-gray-200 rounded-lg text-gray-500 font-serif text-xs uppercase hover:border-amber-900 hover:text-amber-900 transition-colors flex items-center justify-center gap-2"
+            >
+              <Plus className="w-4 h-4" /> Add Chapter
+            </button>
+         </div>
+      </div>
+
+      <div className="flex justify-end pt-4 border-t border-gray-100">
+         <Button onClick={handleNextStep} disabled={!formData.title.trim()}>
             Next: Aesthetic <ArrowRight className="w-4 h-4" />
          </Button>
       </div>
