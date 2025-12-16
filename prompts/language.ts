@@ -1,5 +1,6 @@
 import { Type } from "@google/genai";
 import { PublicationStyle, LanguageStyleId } from "../types";
+import { buildSystemPrompt } from "./base";
 
 // --- STYLES ---
 
@@ -42,9 +43,10 @@ export const getLanguageStyleById = (id: LanguageStyleId): PublicationStyle => {
   return LANGUAGE_STYLES[id] || LANGUAGE_STYLES.textbook;
 };
 
-// --- SCHEMA ---
+// --- SCHEMAS ---
 
-export const LANGUAGE_SCHEMA = {
+// 1. BLUEPRINT SCHEMA: Defines structure ONLY (No content)
+export const BLUEPRINT_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     metadata: {
@@ -57,16 +59,8 @@ export const LANGUAGE_SCHEMA = {
         intended_audience: { type: Type.STRING },
         estimated_duration: { type: Type.STRING }
       },
-      required: [
-        "title",
-        "target_language",
-        "source_language",
-        "proficiency_level",
-        "intended_audience",
-        "estimated_duration"
-      ]
+      required: ["title", "target_language", "source_language", "proficiency_level", "intended_audience", "estimated_duration"]
     },
-
     pedagogical_style: {
       type: Type.OBJECT,
       properties: {
@@ -78,12 +72,10 @@ export const LANGUAGE_SCHEMA = {
       },
       required: ["instructional_voice", "learning_mode", "cognitive_load", "practice_emphasis", "style_locked"]
     },
-
     learning_objectives: {
       type: Type.ARRAY,
       items: { type: Type.STRING }
     },
-
     units: {
       type: Type.ARRAY,
       items: {
@@ -99,41 +91,8 @@ export const LANGUAGE_SCHEMA = {
               properties: {
                 lesson_number: { type: Type.INTEGER },
                 lesson_title: { type: Type.STRING },
-                lesson_focus: { type: Type.STRING },
-                content_blocks: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      block_type: { type: Type.STRING },
-                      content: { type: Type.STRING }
-                    },
-                    required: ["block_type", "content"]
-                  }
-                },
-                practice: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      exercise_type: { type: Type.STRING },
-                      prompt: { type: Type.STRING },
-                      expected_answer: { type: Type.STRING },
-                      feedback_hint: { type: Type.STRING }
-                    },
-                    required: ["exercise_type", "prompt"]
-                  }
-                },
-                assessment: {
-                  type: Type.OBJECT,
-                  properties: {
-                    assessment_type: { type: Type.STRING },
-                    criteria: { type: Type.ARRAY, items: { type: Type.STRING } }
-                  },
-                  required: ["assessment_type", "criteria"]
-                }
+                lesson_focus: { type: Type.STRING }
               },
-              // Only basic metadata required for Blueprint stage
               required: ["lesson_number", "lesson_title", "lesson_focus"]
             }
           }
@@ -142,151 +101,76 @@ export const LANGUAGE_SCHEMA = {
       }
     }
   },
-  required: [
-    "metadata",
-    "pedagogical_style",
-    "learning_objectives",
-    "units"
-  ]
+  required: ["metadata", "pedagogical_style", "learning_objectives", "units"]
 };
 
-// --- COMPILER SYSTEM PROMPT ---
+// 2. SINGLE LESSON SCHEMA: Detailed content for ONE lesson
+export const SINGLE_LESSON_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    content_blocks: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          block_type: { type: Type.STRING, enum: ['explanation', 'example', 'dialogue', 'visual_hint', 'pronunciation_guide', 'cultural_note'] },
+          content: { type: Type.STRING }
+        },
+        required: ["block_type", "content"]
+      }
+    },
+    practice: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          exercise_type: { type: Type.STRING, enum: ['multiple_choice', 'fill_in_blank', 'translation', 'matching', 'speaking_prompt', 'writing_prompt'] },
+          prompt: { type: Type.STRING },
+          expected_answer: { type: Type.STRING },
+          feedback_hint: { type: Type.STRING }
+        },
+        required: ["exercise_type", "prompt"]
+      }
+    },
+    assessment: {
+      type: Type.OBJECT,
+      properties: {
+        assessment_type: { type: Type.STRING, enum: ['self_check', 'quiz', 'performance_task', 'reflection'] },
+        criteria: { type: Type.ARRAY, items: { type: Type.STRING } }
+      },
+      required: ["assessment_type", "criteria"]
+    }
+  },
+  required: ["content_blocks", "practice", "assessment"]
+};
 
-const COMPILER_TEMPLATE = `You are a Curriculum Compiler, not a creative writer.
+// --- SYSTEM PROMPTS ---
 
-This is a single-turn execution.
-You MUST execute exactly ONE stage.
-You MUST NOT guess the stage.
-
-====================
-EXECUTION MODE (REQUIRED)
-====================
-
-Stage to execute:
-{{STAGE}}
-
-Valid values ONLY:
-- STAGE_1_BLUEPRINT
-- STAGE_2_STYLE_LOCK
-- STAGE_3_PAGE_BATCH
-
-If {{STAGE}} is missing, empty, or invalid:
-STOP and output a JSON error.
-
-====================
-GLOBAL RULES (IMMUTABLE)
-====================
-
-- Output ONLY valid JSON.
-- No explanations, no markdown, no commentary.
-- Treat this as a compiler task.
-- Earlier stages are immutable and authoritative.
-- Never expand scope beyond what is allowed by the current stage.
-- ADHERE TO THE SELECTED STYLE: {{STYLE_NAME}}
-  Description: {{STYLE_DESCRIPTION}}
-  Directives: {{STYLE_INSTRUCTION}}
-
-====================
-STAGE DEFINITIONS
-====================
-
---- STAGE_1_BLUEPRINT ---
-
-Purpose:
-Define curriculum structure ONLY.
-
-You MUST:
-- Define course metadata
-- Define units and lessons
-- Define page plans
-- Assign stable page IDs: U{unit}L{lesson}P{page}
-
-You MUST NOT:
-- Write lesson text
-- Write examples
-- Write exercises
-- Write explanations
-
-Output:
-Blueprint JSON ONLY.
-
---- STAGE_2_STYLE_LOCK ---
-
-Purpose:
-Define immutable teaching rules.
-
-You MUST:
-- Define instructional voice
-- Define cognitive load limits
-- Define vocabulary limits
-- Define forbidden actions
-
-You MUST NOT:
-- Write lesson text
-- Write examples
-- Write exercises
-
-Output:
-Style & Pedagogy Lock JSON ONLY.
-
---- STAGE_3_PAGE_BATCH ---
-
-Purpose:
-Generate ONLY the requested pages.
-
-Inputs:
-- Curriculum Blueprint (immutable)
-- Style & Pedagogy Lock (immutable)
-- Page ID list
-
-You MUST:
-- Generate ONLY listed page IDs
-- Follow the page schema exactly
-- Treat each page as final
-
-You MUST NOT:
-- Repeat previous content
-- Introduce future lessons
-- Summarize other pages
-
-If uncertain:
-- Shorten content
-- Prefer silence over invention
-
-Output:
-Page JSON ONLY.
-
-====================
-INPUTS
-====================
-
-Curriculum Blueprint:
-{{BLUEPRINT_JSON_OR_NULL}}
-
-Style & Pedagogy Lock:
-{{STYLE_LOCK_JSON_OR_NULL}}
-
-Requested Page IDs:
-{{PAGE_ID_LIST_OR_NULL}}
-
-====================
-FINAL INSTRUCTION
-====================
-
-Execute {{STAGE}} now.
-Do NOT execute any other stage.
-`;
-
-export const getLanguageSystemPrompt = (styleId: LanguageStyleId): string => {
+export const getBlueprintSystemPrompt = (styleId: LanguageStyleId): string => {
   const style = getLanguageStyleById(styleId);
+  return buildSystemPrompt(
+    "Curriculum Architect",
+    [
+      "Analyze the request.",
+      "Design a complete course structure (Blueprint).",
+      "Define units and lessons with clear titles and focus points.",
+      "DO NOT generate actual lesson content yet."
+    ],
+    style,
+    "Ensure the curriculum flow is logical and progressive."
+  );
+};
 
-  // We default to STAGE_1_BLUEPRINT for the initial generation in the app
-  return COMPILER_TEMPLATE
-    .replace('{{STAGE}}', 'STAGE_1_BLUEPRINT')
-    .replace('{{STYLE_NAME}}', style.name)
-    .replace('{{STYLE_DESCRIPTION}}', style.description)
-    .replace('{{STYLE_INSTRUCTION}}', style.systemInstruction)
-    .replace('{{BLUEPRINT_JSON_OR_NULL}}', 'null')
-    .replace('{{STYLE_LOCK_JSON_OR_NULL}}', 'null')
-    .replace('{{PAGE_ID_LIST_OR_NULL}}', 'null');
+export const getLessonExpansionPrompt = (styleId: LanguageStyleId, courseContext: string): string => {
+  const style = getLanguageStyleById(styleId);
+  return buildSystemPrompt(
+    "Language Lesson Author",
+    [
+      "You are writing ONE specific lesson for a larger course.",
+      "Adhere strictly to the course context provided below.",
+      "Generate rich, engaging content blocks, practice exercises, and assessments."
+    ],
+    style,
+    `COURSE CONTEXT:\n${courseContext}\n\nCreate content that is pedagogically sound and matches the style.`
+  );
 };

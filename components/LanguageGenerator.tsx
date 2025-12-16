@@ -1,18 +1,29 @@
 import React, { useState, useEffect } from 'react';
-import { LanguageState, LanguageArtifact, LanguageStyleId, LanguageLesson } from '../types';
+import { LanguageState, LanguageArtifact, LanguageStyleId, LanguageLesson, LanguageUnit } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
 import { generateMagazinePDF } from '../lib/pdf-service';
 import { useMedia } from '../hooks/use-media';
-import { LANGUAGE_STYLES, LANGUAGE_SCHEMA, getLanguageSystemPrompt, getLanguageStyleById } from '../prompts/language';
+import { 
+  LANGUAGE_STYLES, 
+  BLUEPRINT_SCHEMA, 
+  SINGLE_LESSON_SCHEMA, 
+  getBlueprintSystemPrompt, 
+  getLessonExpansionPrompt, 
+  getLanguageStyleById 
+} from '../prompts/language';
 import { Button } from './ui/Button';
 import { LessonRenderer } from './language/LessonRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Languages, Plus, Trash2, GripVertical, Book, Users, GraduationCap, AlertCircle } from 'lucide-react';
+import { 
+  FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, 
+  CheckCircle2, Sparkles, Download, X, Upload, Palette, Languages, 
+  Plus, Trash2, Book, Users, GraduationCap, AlertCircle, Lock, RefreshCw, ChevronRight
+} from 'lucide-react';
 
 const STEPS = [
   { id: 1, title: 'Blueprint', icon: FileText, desc: 'Curriculum Scope' },
   { id: 2, title: 'Pedagogy', icon: Palette, desc: 'Teaching Style' },
   { id: 3, title: 'Immersion', icon: ImageIcon, desc: 'Visual Context' },
-  { id: 4, title: 'Courseware', icon: LayoutTemplate, desc: 'Generated Book' },
+  { id: 4, title: 'Courseware', icon: LayoutTemplate, desc: 'Production' },
 ];
 
 export const LanguageGenerator: React.FC = () => {
@@ -26,6 +37,11 @@ export const LanguageGenerator: React.FC = () => {
     error: null,
   });
   const [isExporting, setIsExporting] = useState(false);
+  
+  // Interactive Generation State
+  const [activeUnitIndex, setActiveUnitIndex] = useState(0);
+  const [activeLessonIndex, setActiveLessonIndex] = useState(0);
+  const [isGeneratingLesson, setIsGeneratingLesson] = useState(false);
   
   // --- Local State for Builder ---
   const [courseTitle, setCourseTitle] = useState('');
@@ -69,7 +85,8 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
     setLessonPrompts(newPrompts);
   };
 
-  const handleGenerate = async () => {
+  // STEP 1: GENERATE BLUEPRINT (Structure Only)
+  const handleGenerateBlueprint = async () => {
     if (!targetLang.trim() || lessonPrompts.every(p => !p.trim())) {
       setState(prev => ({ ...prev, error: "Please define a language and at least one module." }));
       return;
@@ -78,31 +95,30 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
     setState(prev => ({ ...prev, isGeneratingPlan: true, error: null, layout: null }));
 
     try {
-      const systemPrompt = getLanguageSystemPrompt(state.selectedStyleId);
+      const systemPrompt = getBlueprintSystemPrompt(state.selectedStyleId);
 
-      // Use Generic Layout Generator
+      // Generate only the structure
       const artifact = await generateStructuredLayout<LanguageArtifact>(
         state.transcript, 
         state.images, 
         systemPrompt, 
-        LANGUAGE_SCHEMA,
-        "COURSE BLUEPRINT"
+        BLUEPRINT_SCHEMA,
+        "COURSE BLUEPRINT REQUEST"
       );
 
       if (!artifact || !artifact.units) {
-        throw new Error("Failed to generate valid curriculum structure. The AI response was incomplete.");
+        throw new Error("Failed to generate valid curriculum structure.");
       }
       
-      // Initialize state and sanitize data
-      // Blueprint stage might return empty content_blocks, we ensure they are initialized
+      // Initialize units with empty content arrays for manual generation later
       const unitsWithStatus = (artifact.units || []).map(unit => ({
         ...unit,
         lessons: (unit.lessons || []).map(lesson => ({
             ...lesson,
-            content_blocks: lesson.content_blocks || [], 
-            practice: lesson.practice || [],
-            assessment: lesson.assessment || { assessment_type: 'self_check', criteria: [] },
-            isGeneratingImage: true 
+            content_blocks: [], 
+            practice: [],
+            assessment: { assessment_type: 'self_check' as const, criteria: [] },
+            isGeneratingImage: false 
         }))
       }));
 
@@ -113,14 +129,11 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
       }));
       
       setStep(4);
-
-      // Trigger asset generation for the first lesson immediately
-      if (unitsWithStatus[0]?.lessons[0]) {
-         generateLessonAsset(0, 0, unitsWithStatus[0].lessons[0]);
-      }
+      setActiveUnitIndex(0);
+      setActiveLessonIndex(0);
 
     } catch (err) {
-      console.error("Generation Error:", err);
+      console.error("Blueprint Error:", err);
       setState(prev => ({ 
         ...prev, 
         isGeneratingPlan: false, 
@@ -129,42 +142,110 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
     }
   };
 
-  const generateLessonAsset = async (unitIndex: number, lessonIndex: number, lesson: LanguageLesson) => {
+  // STEP 2: GENERATE SINGLE LESSON CONTENT
+  const handleGenerateLesson = async (uIdx: number, lIdx: number) => {
+    if (!state.layout) return;
+    
+    setIsGeneratingLesson(true);
+    const unit = state.layout.units[uIdx];
+    const lesson = unit.lessons[lIdx];
+
+    try {
+      // 1. Context for the AI
+      const courseContext = `
+        Course: ${state.layout.metadata.title} (${state.layout.metadata.target_language})
+        Level: ${state.layout.metadata.proficiency_level}
+        Unit: ${unit.unit_title} - ${unit.unit_goal}
+        Lesson: ${lesson.lesson_title}
+        Focus: ${lesson.lesson_focus}
+      `;
+
+      const systemPrompt = getLessonExpansionPrompt(state.selectedStyleId, courseContext);
+
+      // 2. Generate Text Content
+      const content = await generateStructuredLayout<Partial<LanguageLesson>>(
+        `Generate content for lesson: ${lesson.lesson_title}`, 
+        [], 
+        systemPrompt, 
+        SINGLE_LESSON_SCHEMA,
+        "LESSON CONTENT REQUEST"
+      );
+
+      // 3. Update State with Text
+      setState(prev => {
+        if (!prev.layout) return prev;
+        const newUnits = [...prev.layout.units];
+        const newLessons = [...newUnits[uIdx].lessons];
+        
+        newLessons[lIdx] = {
+          ...newLessons[lIdx],
+          ...content, // Merge generated blocks, practice, assessment
+          isGeneratingImage: true // Start image generation flag
+        };
+        
+        newUnits[uIdx] = { ...newUnits[uIdx], lessons: newLessons };
+        return { ...prev, layout: { ...prev.layout, units: newUnits } };
+      });
+
+      // 4. Trigger Image Generation in background
+      generateLessonAsset(uIdx, lIdx, lesson.lesson_title, lesson.lesson_focus);
+
+    } catch (err) {
+      console.error("Lesson Generation Error:", err);
+      // Don't kill the whole app, just alert locally if possible, or set global error
+      setState(prev => ({...prev, error: "Failed to generate lesson content. Please try again."}));
+    } finally {
+      setIsGeneratingLesson(false);
+    }
+  };
+
+  const generateLessonAsset = async (uIdx: number, lIdx: number, title: string, focus: string) => {
     try {
       const style = getLanguageStyleById(state.selectedStyleId);
-      const prompt = `Educational illustration for a lesson on: ${lesson.lesson_title}. Context: ${lesson.lesson_focus}`;
+      const prompt = `Educational illustration for a lesson on: ${title}. Context: ${focus}`;
       
       const assetUrl = await generateVisualAsset(prompt, style.imagePromptModifier, '16:9');
 
       setState(prev => {
         if (!prev.layout) return prev;
         const newUnits = [...prev.layout.units];
-        const newLessons = [...newUnits[unitIndex].lessons];
+        const newLessons = [...newUnits[uIdx].lessons];
         
-        newLessons[lessonIndex] = {
-          ...newLessons[lessonIndex],
+        newLessons[lIdx] = {
+          ...newLessons[lIdx],
           generatedImageUrl: assetUrl,
           isGeneratingImage: false
         };
         
-        newUnits[unitIndex] = { ...newUnits[unitIndex], lessons: newLessons };
-        
-        return {
-          ...prev,
-          layout: { ...prev.layout, units: newUnits }
-        };
-      });
-
-    } catch (error) {
-      console.error(`Failed to generate asset for lesson ${lesson.lesson_title}`, error);
-      setState(prev => {
-        if (!prev.layout) return prev;
-        const newUnits = [...prev.layout.units];
-        const newLessons = [...newUnits[unitIndex].lessons];
-        newLessons[lessonIndex] = { ...newLessons[lessonIndex], isGeneratingImage: false };
-        newUnits[unitIndex] = { ...newUnits[unitIndex], lessons: newLessons };
+        newUnits[uIdx] = { ...newUnits[uIdx], lessons: newLessons };
         return { ...prev, layout: { ...prev.layout, units: newUnits } };
       });
+    } catch (error) {
+       // Silent fail for images
+       console.log("Image gen failed", error);
+       setState(prev => {
+        if (!prev.layout) return prev;
+        const newUnits = [...prev.layout.units];
+        const newLessons = [...newUnits[uIdx].lessons];
+        newLessons[lIdx] = { ...newLessons[lIdx], isGeneratingImage: false };
+        newUnits[uIdx] = { ...newUnits[uIdx], lessons: newLessons };
+        return { ...prev, layout: { ...prev.layout, units: newUnits } };
+      });
+    }
+  };
+
+  const handleApproveAndNext = () => {
+    if (!state.layout) return;
+    const currentUnit = state.layout.units[activeUnitIndex];
+    
+    // Check if we can move to next lesson in same unit
+    if (activeLessonIndex < currentUnit.lessons.length - 1) {
+      setActiveLessonIndex(prev => prev + 1);
+    } 
+    // Or move to next unit
+    else if (activeUnitIndex < state.layout.units.length - 1) {
+      setActiveUnitIndex(prev => prev + 1);
+      setActiveLessonIndex(0);
     }
   };
 
@@ -435,88 +516,181 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
                 <ArrowLeft className="w-4 h-4" /> Back
             </Button>
             <Button 
-                onClick={handleGenerate} 
+                onClick={handleGenerateBlueprint} 
                 isLoading={state.isGeneratingPlan}
                 className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-200"
             >
-                <Sparkles className="w-4 h-4" /> Generate Courseware
+                <Sparkles className="w-4 h-4" /> Generate Course Plan
             </Button>
          </div>
       </div>
     </div>
   );
 
-  const renderStep4 = () => (
-    <div className="max-w-5xl mx-auto animate-in zoom-in-95 duration-500">
-        
-        {/* Floating Toolbar */}
-        <div className="flex flex-col md:flex-row justify-between items-center mb-8 sticky top-5 z-40 bg-white/95 backdrop-blur-xl p-4 rounded-xl border border-gray-200 shadow-xl">
-           <div className="mb-4 md:mb-0">
-              <div className="flex items-center gap-2 mb-1">
-                 <h2 className="font-bold text-gray-900 text-xl font-serif">{state.layout?.metadata.title || "Untitled Course"}</h2>
-                 <span className="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-bold uppercase tracking-wide rounded-full">
-                    {state.layout?.metadata.proficiency_level}
-                 </span>
-              </div>
-              <p className="text-xs text-gray-500 uppercase tracking-widest font-medium">
-                  {state.layout?.metadata.target_language} • {state.layout?.metadata.estimated_duration}
-              </p>
-           </div>
-           
-           <div className="flex gap-3">
-             <Button variant="outline" onClick={() => setStep(1)} className="text-xs h-10 border-gray-300">
-                New Course
-             </Button>
-             <Button 
-                onClick={handleExportPDF} 
-                disabled={isExporting}
-                isLoading={isExporting}
-                className="bg-indigo-700 hover:bg-indigo-800 text-white h-10 text-xs shadow-md"
-             >
-                <Download className="w-4 h-4" />
-                Export PDF
-             </Button>
-           </div>
-        </div>
+  const renderStep4 = () => {
+    if (!state.layout) return null;
+    
+    const activeUnit = state.layout.units[activeUnitIndex];
+    const activeLesson = activeUnit?.lessons[activeLessonIndex];
+    const isCompleted = activeLesson?.content_blocks?.length > 0;
 
-        <div className="bg-gray-100/50 py-12 px-4 rounded-2xl min-h-screen">
-           {/* Loop through Units */}
-           {state.layout?.units.map((unit, uIdx) => (
-               <div key={uIdx} className="mb-16">
-                   {/* Unit Header */}
-                   <div className="max-w-3xl mx-auto mb-8 text-center">
-                       <span className="text-xs font-bold text-indigo-600 uppercase tracking-[0.2em] mb-2 block">
-                           Module {unit.unit_number}
-                       </span>
-                       <h3 className="text-4xl font-serif font-bold text-gray-900 mb-4">{unit.unit_title}</h3>
-                       <p className="text-gray-600 italic max-w-xl mx-auto">{unit.unit_goal}</p>
-                       <div className="h-1 w-20 bg-indigo-200 mx-auto mt-6 rounded-full" />
-                   </div>
+    return (
+      <div className="max-w-7xl mx-auto animate-in zoom-in-95 duration-500 h-[calc(100vh-140px)] flex gap-6">
+          
+          {/* SIDEBAR NAVIGATION */}
+          <div className="w-80 shrink-0 bg-white rounded-xl shadow-lg border border-gray-100 flex flex-col overflow-hidden">
+             <div className="p-4 border-b border-gray-100 bg-gray-50">
+                <h3 className="font-serif font-bold text-gray-900">{state.layout.metadata.title}</h3>
+                <p className="text-xs text-gray-500 mt-1 uppercase tracking-wider">{state.layout.metadata.proficiency_level}</p>
+             </div>
+             
+             <div className="flex-1 overflow-y-auto p-2 space-y-4">
+               {state.layout.units.map((unit, uIdx) => (
+                 <div key={uIdx}>
+                    <div className="px-3 py-2 text-xs font-bold text-indigo-600 uppercase tracking-widest sticky top-0 bg-white z-10">
+                       Module {unit.unit_number}
+                    </div>
+                    <div className="space-y-1">
+                      {unit.lessons.map((lesson, lIdx) => {
+                        const isActive = uIdx === activeUnitIndex && lIdx === activeLessonIndex;
+                        const hasContent = lesson.content_blocks?.length > 0;
+                        
+                        return (
+                          <button
+                            key={lIdx}
+                            onClick={() => { setActiveUnitIndex(uIdx); setActiveLessonIndex(lIdx); }}
+                            className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all flex items-center justify-between group ${
+                              isActive 
+                                ? 'bg-indigo-600 text-white shadow-md' 
+                                : 'hover:bg-gray-100 text-gray-600'
+                            }`}
+                          >
+                            <span className="truncate font-medium">{lesson.lesson_number}. {lesson.lesson_title}</span>
+                            {hasContent ? (
+                              <CheckCircle2 className={`w-3 h-3 ${isActive ? 'text-indigo-200' : 'text-green-500'}`} />
+                            ) : (
+                              <div className={`w-2 h-2 rounded-full ${isActive ? 'bg-indigo-400' : 'bg-gray-200'}`} />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                 </div>
+               ))}
+             </div>
 
-                   {/* Horizontal Scroller for Lessons in this Unit */}
-                   <div className="flex overflow-x-auto gap-8 pb-8 px-4 justify-start lg:justify-center">
-                       {unit.lessons.map((lesson, lIdx) => (
-                           <LessonRenderer 
-                              key={`${uIdx}-${lIdx}`} 
-                              lesson={lesson} 
-                              unitTitle={`Module ${unit.unit_number}: ${unit.unit_title}`}
-                           />
-                       ))}
-                   </div>
-               </div>
-           ))}
-        </div>
-        
-        <div className="text-center py-12 text-gray-400 text-sm font-serif italic border-t border-gray-200 mt-12">
-           — End of Course Material —
-        </div>
-    </div>
-  );
+             <div className="p-4 border-t border-gray-100 bg-gray-50 flex flex-col gap-2">
+                <Button 
+                    onClick={handleExportPDF} 
+                    disabled={isExporting}
+                    isLoading={isExporting}
+                    className="w-full text-xs h-9 bg-gray-900"
+                >
+                    <Download className="w-3 h-3" /> Export PDF
+                </Button>
+                <Button 
+                    variant="outline"
+                    onClick={() => setStep(1)} 
+                    className="w-full text-xs h-9"
+                >
+                    Back to Blueprint
+                </Button>
+             </div>
+          </div>
+
+          {/* MAIN CONTENT AREA */}
+          <div className="flex-1 flex flex-col gap-4 h-full">
+             
+             {/* Toolbar / Actions */}
+             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                   <span className="bg-indigo-100 text-indigo-700 px-2 py-1 rounded text-xs font-bold uppercase">
+                      Module {activeUnit.unit_number}
+                   </span>
+                   <span className="text-gray-400 text-sm">/</span>
+                   <span className="font-bold text-gray-900 text-sm">Lesson {activeLesson.lesson_number}</span>
+                </div>
+
+                <div className="flex gap-2">
+                  {!isCompleted && !isGeneratingLesson && (
+                    <Button 
+                      onClick={() => handleGenerateLesson(activeUnitIndex, activeLessonIndex)}
+                      className="bg-indigo-600 hover:bg-indigo-700 h-9 text-xs"
+                    >
+                      <Sparkles className="w-3 h-3" /> Generate Lesson Content
+                    </Button>
+                  )}
+                  
+                  {isGeneratingLesson && (
+                    <div className="flex items-center gap-2 text-indigo-600 text-sm font-bold bg-indigo-50 px-4 py-2 rounded-lg animate-pulse">
+                       <RefreshCw className="w-4 h-4 animate-spin" />
+                       Writing Lesson...
+                    </div>
+                  )}
+
+                  {isCompleted && !isGeneratingLesson && (
+                    <>
+                      <Button 
+                        variant="secondary"
+                        onClick={() => handleGenerateLesson(activeUnitIndex, activeLessonIndex)}
+                        className="h-9 text-xs"
+                      >
+                        <RefreshCw className="w-3 h-3" /> Regenerate
+                      </Button>
+                      <Button 
+                        onClick={handleApproveAndNext}
+                        className="bg-green-600 hover:bg-green-700 h-9 text-xs"
+                      >
+                        Approve & Next <ChevronRight className="w-3 h-3" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+             </div>
+
+             {/* Lesson Viewport */}
+             <div className="flex-1 overflow-y-auto bg-gray-100/50 rounded-xl p-8 border border-gray-200 flex justify-center">
+                 {activeLesson ? (
+                    <div className={!isCompleted && !isGeneratingLesson ? "opacity-50 grayscale blur-[1px] transition-all" : "transition-all"}>
+                        <LessonRenderer 
+                          key={`${activeUnitIndex}-${activeLessonIndex}`} 
+                          lesson={activeLesson} 
+                          unitTitle={`Module ${activeUnit.unit_number}: ${activeUnit.unit_title}`}
+                        />
+                    </div>
+                 ) : (
+                    <div className="flex items-center justify-center text-gray-400">Select a lesson</div>
+                 )}
+                 
+                 {/* Empty State Overlay */}
+                 {!isCompleted && !isGeneratingLesson && (
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
+                       <div className="bg-white p-6 rounded-2xl shadow-xl border border-indigo-100 flex flex-col items-center max-w-sm">
+                          <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mb-4">
+                             <Lock className="w-6 h-6 text-indigo-600" />
+                          </div>
+                          <h4 className="font-bold text-gray-900 mb-2">Lesson Content Locked</h4>
+                          <p className="text-sm text-gray-500 mb-6">Generate the detailed curriculum content for this lesson to proceed.</p>
+                          <Button 
+                            onClick={() => handleGenerateLesson(activeUnitIndex, activeLessonIndex)}
+                            className="bg-indigo-600 hover:bg-indigo-700 w-full"
+                          >
+                            <Sparkles className="w-4 h-4" /> Generate Now
+                          </Button>
+                       </div>
+                    </div>
+                 )}
+             </div>
+
+          </div>
+      </div>
+    );
+  };
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-full mx-auto px-6 h-full">
       {step < 4 && (
-        <div className="mb-12">
+        <div className="max-w-6xl mx-auto mb-12">
             <div className="flex justify-between items-center relative max-w-3xl mx-auto">
                 <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-100 -z-10" />
                 {STEPS.map((s) => {
@@ -543,7 +717,7 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
         </div>
       )}
 
-      <div className="min-h-[600px] mb-20">
+      <div className={step === 4 ? "h-full" : "min-h-[600px] mb-20 max-w-6xl mx-auto"}>
         {step === 1 && renderStep1()}
         {step === 2 && renderStep2()}
         {step === 3 && renderStep3()}
