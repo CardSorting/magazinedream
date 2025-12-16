@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
-import { ImageAttachment, EditorState } from '../types';
+import React, { useState } from 'react';
+import { EditorState } from '../types';
 import { editImageWithPrompt } from '../services/gemini';
+import { useMedia } from '../hooks/use-media';
 import { Button } from './ui/Button';
 import { Upload, Wand2, ArrowRight } from 'lucide-react';
 
@@ -13,28 +14,20 @@ export const ImageEditor: React.FC = () => {
     error: null,
   });
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Use Custom Hook for media
+  const { primaryImage, fileInputRef, handleFileChange, triggerUpload } = useMedia(false);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setState(prev => ({
-          ...prev,
-          sourceImage: {
-            file,
-            previewUrl: reader.result as string,
-            base64: reader.result as string,
-            mimeType: file.type,
-          },
-          generatedImage: null,
-          error: null
-        }));
-      };
-      reader.readAsDataURL(file);
+  // Sync hook state with component
+  React.useEffect(() => {
+    if (primaryImage) {
+      setState(prev => ({
+        ...prev,
+        sourceImage: primaryImage,
+        generatedImage: null,
+        error: null
+      }));
     }
-  };
+  }, [primaryImage]);
 
   const handleEdit = async () => {
     if (!state.sourceImage || !state.prompt.trim()) return;
@@ -69,7 +62,7 @@ export const ImageEditor: React.FC = () => {
           {/* Input Section */}
           <div className="space-y-6">
             <div 
-              onClick={() => fileInputRef.current?.click()}
+              onClick={triggerUpload}
               className={`aspect-square rounded-lg border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-colors overflow-hidden relative ${
                 state.sourceImage ? 'border-purple-200 bg-purple-50' : 'border-gray-300 hover:bg-gray-50'
               }`}

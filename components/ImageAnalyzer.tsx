@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
-import { ImageAttachment, AnalyzerState } from '../types';
+import React, { useState } from 'react';
+import { AnalyzerState } from '../types';
 import { analyzeImageContent } from '../services/gemini';
+import { useMedia } from '../hooks/use-media';
 import { Button } from './ui/Button';
 import ReactMarkdown from 'react-markdown';
 import { Upload, ScanEye } from 'lucide-react';
@@ -13,28 +14,18 @@ export const ImageAnalyzer: React.FC = () => {
     error: null,
   });
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { primaryImage, fileInputRef, handleFileChange, triggerUpload } = useMedia(false);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setState(prev => ({
-          ...prev,
-          image: {
-            file,
-            previewUrl: reader.result as string,
-            base64: reader.result as string,
-            mimeType: file.type,
-          },
-          analysis: null,
-          error: null
-        }));
-      };
-      reader.readAsDataURL(file);
+  React.useEffect(() => {
+    if (primaryImage) {
+      setState(prev => ({
+        ...prev,
+        image: primaryImage,
+        analysis: null,
+        error: null
+      }));
     }
-  };
+  }, [primaryImage]);
 
   const handleAnalyze = async () => {
     if (!state.image) return;
@@ -68,7 +59,7 @@ export const ImageAnalyzer: React.FC = () => {
           
           <div className="space-y-6">
             <div 
-              onClick={() => fileInputRef.current?.click()}
+              onClick={triggerUpload}
               className="rounded-lg overflow-hidden border border-gray-200 bg-gray-50 cursor-pointer hover:opacity-95 transition-opacity relative group"
             >
               <input 

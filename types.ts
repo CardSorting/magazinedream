@@ -5,6 +5,17 @@ export enum AppMode {
   CREATOR = 'CREATOR',
 }
 
+export type PublicationStyleId = 'modernist' | 'classic' | 'avant_garde' | 'tech_brief';
+
+export interface PublicationStyle {
+  id: PublicationStyleId;
+  name: string;
+  description: string;
+  visualPreviewColor: string;
+  systemInstruction: string;
+  imagePromptModifier: string; // Appended to image prompts to enforce visual consistency
+}
+
 export interface ImageAttachment {
   file: File;
   previewUrl: string;
@@ -68,6 +79,7 @@ export interface MagazineArtifact {
 export interface MagazineState {
   transcript: string;
   images: ImageAttachment[];
+  selectedStyleId: PublicationStyleId;
   isGeneratingPlan: boolean;
   layout: MagazineArtifact | null;
   error: string | null;

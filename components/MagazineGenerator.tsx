@@ -1,15 +1,18 @@
-import React, { useRef, useState } from 'react';
-import { ImageAttachment, MagazineState, MagazinePage } from '../types';
+import React, { useState } from 'react';
+import { MagazineState, MagazinePage, PublicationStyleId } from '../types';
 import { generateMagazinePlan, generateProAsset } from '../services/gemini';
+import { generateMagazinePDF } from '../lib/pdf-service';
+import { useMedia } from '../hooks/use-media';
+import { MAGAZINE_STYLES } from '../prompts/magazine-styles';
 import { Button } from './ui/Button';
-import { Upload, FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X } from 'lucide-react';
-import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
+import { PageRenderer } from './magazine/PageRenderer';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette } from 'lucide-react';
 
 const STEPS = [
-  { id: 1, title: 'The Narrative', icon: FileText, desc: 'Input your source text' },
-  { id: 2, title: 'The Visuals', icon: ImageIcon, desc: 'Upload imagery' },
-  { id: 3, title: 'Production', icon: LayoutTemplate, desc: 'Generate layout' },
+  { id: 1, title: 'The Narrative', icon: FileText, desc: 'Input source text' },
+  { id: 2, title: 'The Style', icon: Palette, desc: 'Editorial persona' },
+  { id: 3, title: 'The Visuals', icon: ImageIcon, desc: 'Upload imagery' },
+  { id: 4, title: 'Production', icon: LayoutTemplate, desc: 'Generate layout' },
 ];
 
 export const MagazineGenerator: React.FC = () => {
@@ -17,53 +20,20 @@ export const MagazineGenerator: React.FC = () => {
   const [state, setState] = useState<MagazineState>({
     transcript: '',
     images: [],
+    selectedStyleId: 'modernist',
     isGeneratingPlan: false,
     layout: null,
     error: null,
   });
   const [isExporting, setIsExporting] = useState(false);
+  
+  // Use the custom hook for media handling
+  const { media, fileInputRef, handleFileChange, removeMedia, triggerUpload } = useMedia(true);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files;
-    if (fileList && fileList.length > 0) {
-      const files: File[] = Array.from(fileList);
-      const newImages: ImageAttachment[] = [];
-      let processedCount = 0;
-
-      files.forEach((file) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          if (typeof reader.result === 'string') {
-            newImages.push({
-              file,
-              previewUrl: reader.result,
-              base64: reader.result,
-              mimeType: file.type,
-            });
-          }
-          
-          processedCount++;
-          
-          if (processedCount === files.length) {
-            setState((prev) => ({
-              ...prev,
-              images: [...prev.images, ...newImages],
-            }));
-          }
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-  };
-
-  const removeImage = (index: number) => {
-    setState((prev) => ({
-      ...prev,
-      images: prev.images.filter((_, i) => i !== index),
-    }));
-  };
+  // Sync the hook state with our local magazine state when files change
+  React.useEffect(() => {
+    setState(prev => ({ ...prev, images: media }));
+  }, [media]);
 
   const handleGenerate = async () => {
     if (!state.transcript.trim()) {
@@ -74,10 +44,9 @@ export const MagazineGenerator: React.FC = () => {
     setState(prev => ({ ...prev, isGeneratingPlan: true, error: null, layout: null }));
 
     try {
-      // 1. Generate the Magazine Artifact (JSON Plan)
-      const artifact = await generateMagazinePlan(state.transcript, state.images);
+      // Pass the selected Style ID to the service
+      const artifact = await generateMagazinePlan(state.transcript, state.images, state.selectedStyleId);
       
-      // Initialize with no images generated yet
       const pagesWithStatus = artifact.pages.map(p => ({
         ...p,
         isGeneratingImage: true 
@@ -89,10 +58,9 @@ export const MagazineGenerator: React.FC = () => {
         isGeneratingPlan: false 
       }));
       
-      setStep(4); // Move to result view immediately
+      setStep(5); // Move to final view
 
-      // 2. Trigger Asset Generation for each page
-      // We process them one by one to avoid rate limits
+      // Trigger asset generation
       pagesWithStatus.forEach((page, index) => {
         generatePageAsset(page, index);
       });
@@ -108,15 +76,10 @@ export const MagazineGenerator: React.FC = () => {
 
   const generatePageAsset = async (page: MagazinePage, index: number) => {
     try {
-      // Use the prompt from the first image in the array
-      // Fallback to page title if no image instruction exists (though schema requires it)
       const prompt = page.images[0]?.image_reference || `Artistic editorial image for ${page.title}`;
       
-      // FORCE 3:4 Aspect Ratio for all images to align with user requirement and tall page geometry
-      const ratio: '3:4' = '3:4'; 
-
-      // Generate using Nano Banana Pro
-      const assetUrl = await generateProAsset(prompt, ratio);
+      // Use Nano Banana Pro (Gemini 3 Image)
+      const assetUrl = await generateProAsset(prompt, '3:4');
 
       setState(prev => {
         if (!prev.layout) return prev;
@@ -139,7 +102,7 @@ export const MagazineGenerator: React.FC = () => {
         const newPages = [...prev.layout.pages];
         newPages[index] = {
           ...newPages[index],
-          isGeneratingImage: false, // Stop spinner even if failed
+          isGeneratingImage: false,
         };
         return {
           ...prev,
@@ -150,39 +113,14 @@ export const MagazineGenerator: React.FC = () => {
   };
 
   const handleExportPDF = async () => {
+    if (!state.layout) return;
     setIsExporting(true);
     try {
-      // KDP Spec: 1200x1920px (Portrait)
-      const doc = new jsPDF({
-        orientation: 'portrait',
-        unit: 'px',
-        format: [1200, 1920] 
-      });
-
       const pages = document.querySelectorAll('.magazine-page');
-      
-      for (let i = 0; i < pages.length; i++) {
-        const pageElement = pages[i] as HTMLElement;
-        
-        // Render scale: The DOM element is 600px wide (preview).
-        // We need 1200px wide output. Scale = 2.
-        const canvas = await html2canvas(pageElement, {
-          scale: 2, 
-          useCORS: true, 
-          logging: false,
-          width: 600, 
-          height: 960
-        });
-
-        const imgData = canvas.toDataURL('image/jpeg', 1.0);
-        
-        if (i > 0) doc.addPage();
-        
-        // Add image to PDF filling the 1200x1920 page exactly
-        doc.addImage(imgData, 'JPEG', 0, 0, 1200, 1920);
-      }
-
-      doc.save(`${state.layout?.metadata.title.replace(/\s+/g, '-').toLowerCase() || 'magazine'}-issue.pdf`);
+      await generateMagazinePDF({ 
+        title: state.layout.metadata.title, 
+        elements: pages 
+      });
     } catch (error) {
       console.error('PDF Generation failed', error);
       alert('Failed to generate PDF. Please try again.');
@@ -193,7 +131,7 @@ export const MagazineGenerator: React.FC = () => {
 
   const goNext = () => {
     if (step === 1 && !state.transcript.trim()) return;
-    setStep(prev => Math.min(prev + 1, 4));
+    setStep(prev => Math.min(prev + 1, 5));
   };
 
   const goBack = () => {
@@ -219,7 +157,7 @@ export const MagazineGenerator: React.FC = () => {
       />
       <div className="flex justify-end mt-6">
          <Button onClick={goNext} disabled={!state.transcript.trim()}>
-            Next: Visuals <ArrowRight className="w-4 h-4" />
+            Next: Style <ArrowRight className="w-4 h-4" />
          </Button>
       </div>
     </div>
@@ -227,13 +165,52 @@ export const MagazineGenerator: React.FC = () => {
 
   const renderStep2 = () => (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-magazine-200 animate-in fade-in slide-in-from-right-4 duration-300">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+           <h2 className="text-2xl font-serif font-bold text-gray-900">The Persona</h2>
+           <p className="text-gray-500 mt-1">Choose the editorial direction and visual language.</p>
+        </div>
+        <Palette className="w-8 h-8 text-magazine-300" />
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-4">
+        {Object.values(MAGAZINE_STYLES).map((style) => (
+          <div 
+            key={style.id}
+            onClick={() => setState(prev => ({ ...prev, selectedStyleId: style.id }))}
+            className={`p-6 rounded-lg border-2 cursor-pointer transition-all hover:scale-[1.02] ${
+              state.selectedStyleId === style.id 
+                ? 'border-gray-900 bg-gray-50' 
+                : 'border-gray-200 hover:border-gray-300'
+            }`}
+          >
+            <div className={`w-full h-24 mb-4 rounded-md ${style.visualPreviewColor} opacity-20`} />
+            <h3 className="font-serif font-bold text-lg text-gray-900 mb-2">{style.name}</h3>
+            <p className="text-sm text-gray-600 leading-relaxed">{style.description}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex justify-between mt-8">
+         <Button variant="secondary" onClick={goBack}>
+            <ArrowLeft className="w-4 h-4" /> Back
+         </Button>
+         <Button onClick={goNext}>
+            Next: Visuals <ArrowRight className="w-4 h-4" />
+         </Button>
+      </div>
+    </div>
+  );
+
+  const renderStep3 = () => (
+    <div className="bg-white p-8 rounded-xl shadow-sm border border-magazine-200 animate-in fade-in slide-in-from-right-4 duration-300">
       <div className="flex items-center justify-between mb-6">
         <div>
            <h2 className="text-2xl font-serif font-bold text-gray-900">The Visuals</h2>
            <p className="text-gray-500 mt-1">Optional: Upload photography to influence the AI.</p>
         </div>
         <div className="text-right">
-          <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+          <Button variant="outline" onClick={triggerUpload}>
             <Upload className="w-4 h-4" /> Upload
           </Button>
         </div>
@@ -250,7 +227,7 @@ export const MagazineGenerator: React.FC = () => {
 
       {state.images.length === 0 ? (
         <div 
-          onClick={() => fileInputRef.current?.click()}
+          onClick={triggerUpload}
           className="border-2 border-dashed border-gray-300 rounded-lg h-64 flex flex-col items-center justify-center text-gray-400 cursor-pointer hover:bg-gray-50 transition-colors"
         >
           <Sparkles className="w-12 h-12 mb-3 text-emerald-500" />
@@ -266,7 +243,7 @@ export const MagazineGenerator: React.FC = () => {
               <img src={img.previewUrl} alt="upload" className="w-full h-full object-cover" />
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
               <button
-                onClick={() => removeImage(idx)}
+                onClick={() => removeMedia(idx)}
                 className="absolute top-2 right-2 bg-white text-red-500 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-red-50"
               >
                 <X className="w-3 h-3" />
@@ -274,7 +251,7 @@ export const MagazineGenerator: React.FC = () => {
             </div>
           ))}
           <div 
-            onClick={() => fileInputRef.current?.click()}
+            onClick={triggerUpload}
             className="aspect-square rounded-lg border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 cursor-pointer hover:bg-gray-50 hover:border-magazine-300 transition-all"
           >
              <Upload className="w-6 h-6 mb-1" />
@@ -294,7 +271,7 @@ export const MagazineGenerator: React.FC = () => {
     </div>
   );
 
-  const renderStep3 = () => (
+  const renderStep4 = () => (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-magazine-200 animate-in fade-in slide-in-from-right-4 duration-300">
       <div className="max-w-2xl mx-auto text-center py-12">
         <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -303,7 +280,8 @@ export const MagazineGenerator: React.FC = () => {
         
         <h2 className="text-3xl font-serif font-bold text-gray-900 mb-4">Ready to Publish?</h2>
         <p className="text-gray-600 mb-8 max-w-md mx-auto">
-          We have your narrative and {state.images.length} visual assets. The AI Editor will now structure your magazine, write headlines, and generate missing visuals.
+          We have your narrative and {state.images.length} visual assets. 
+          The AI will now adopt the <strong>"{MAGAZINE_STYLES[state.selectedStyleId].name}"</strong> persona to structure your magazine.
         </p>
 
         {state.error && (
@@ -328,156 +306,7 @@ export const MagazineGenerator: React.FC = () => {
     </div>
   );
 
-  const renderPage = (page: MagazinePage) => {
-    // Map new schema types to layout logic
-    const isCover = page.page_type === 'Cover';
-    
-    // Determine layout based on the primary image's requested placement
-    const primaryPlacement = page.images[0]?.placement || 'inset';
-    
-    // Logic for layout selection
-    const isSplit = primaryPlacement === 'half';
-    const isFull = primaryPlacement === 'full-bleed';
-    const isInset = primaryPlacement === 'inset' || primaryPlacement === 'collage'; // Treat collage as inset for now
-    
-    // KDP Page Dimensions
-    const PREVIEW_WIDTH = 600;
-    const PREVIEW_HEIGHT = 960;
-
-    // Helper to get image URL safely
-    const imageUrl = page.generatedImageUrl;
-    const imageStatus = page.isGeneratingImage ? 'Generating AI Asset...' : 'Missing Visual';
-
-    // Extract captions/quotes
-    const caption = page.captions?.[0] || page.images[0]?.editorial_rationale || 'Fig. 1';
-    const quote = page.pull_quotes?.[0];
-
-    return (
-      <div key={page.page_number} className="w-full flex justify-center mb-16">
-        <div 
-          className="magazine-page bg-white shadow-xl overflow-hidden relative shrink-0" 
-          style={{ width: `${PREVIEW_WIDTH}px`, height: `${PREVIEW_HEIGHT}px` }} 
-        >
-          
-          {/* Folio */}
-          <div className={`absolute top-6 right-8 z-30 text-[10px] font-mono tracking-widest ${isCover ? 'text-white/80' : 'text-gray-400'}`}>
-            {state.layout?.metadata.title} | P. {page.page_number.toString().padStart(2, '0')}
-          </div>
-
-          {/* PAGE CONTENT RENDERING */}
-          <div className="w-full h-full">
-            
-            {/* COVER LAYOUT */}
-            {isCover && (
-              <>
-                <div className="absolute inset-0 z-0">
-                  {imageUrl ? (
-                    <img src={imageUrl} className="w-full h-full object-cover" alt="Cover" />
-                  ) : <div className="w-full h-full bg-gray-100 animate-pulse" />}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
-                </div>
-                <div className="relative z-10 text-white p-10 h-full flex flex-col justify-end pb-24">
-                  <h1 className="font-serif text-7xl font-bold uppercase tracking-tight mb-4 leading-none break-words">{state.layout?.metadata.title}</h1>
-                  <div className="h-1 w-24 bg-emerald-500 mb-6"></div>
-                  <h2 className="font-sans text-lg tracking-[0.3em] font-light uppercase mb-8 opacity-90">{state.layout?.metadata.tagline}</h2>
-                  <div className="max-w-md">
-                     <p className="font-serif text-2xl leading-tight italic">{page.title}</p>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {/* SPLIT LAYOUT (Top/Bottom for Tall Pages) */}
-            {isSplit && !isCover && (
-               <div className="flex flex-col h-full">
-                  {/* Top: Image (55%) */}
-                  <div className="h-[55%] bg-gray-50 relative group">
-                      {imageUrl ? (
-                          <img src={imageUrl} className="w-full h-full object-cover" alt="Visual" />
-                      ) : <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">{imageStatus}</div>}
-                      
-                      {/* Floating Caption */}
-                      <div className="absolute bottom-4 left-4 right-4 text-white/80 text-[10px] uppercase tracking-widest bg-black/30 p-2 backdrop-blur-sm rounded truncate">
-                          {caption}
-                      </div>
-                  </div>
-
-                  {/* Bottom: Text (45%) */}
-                  <div className="h-[45%] p-10 flex flex-col justify-center bg-white">
-                     <span className="text-emerald-700 font-bold text-xs uppercase tracking-widest mb-3">{page.page_type}</span>
-                     <h2 className="font-serif text-3xl font-bold text-gray-900 mb-6 leading-tight">{page.title}</h2>
-                     <div className="prose prose-sm font-serif text-gray-600 leading-relaxed text-justify line-clamp-[10]">
-                       {page.main_content}
-                     </div>
-                  </div>
-               </div>
-            )}
-
-            {/* FULL BLEED LAYOUT */}
-            {isFull && !isCover && (
-              <div className="relative h-full">
-                 <div className="absolute inset-0 z-0 bg-gray-100">
-                    {imageUrl ? (
-                       <img src={imageUrl} className="w-full h-full object-cover" alt="Visual" />
-                    ) : <div className="w-full h-full bg-gray-100" />}
-                    <div className="absolute inset-0 bg-gradient-to-t from-white via-white/90 to-transparent top-[45%]" />
-                 </div>
-                 
-                 <div className="relative z-10 h-full flex flex-col justify-end p-10 pb-16">
-                    <div className="max-w-xl">
-                        <span className="bg-black text-white px-2 py-1 text-[10px] uppercase tracking-widest mb-4 inline-block">{page.page_type}</span>
-                        <h2 className="font-serif text-4xl font-bold text-gray-900 mb-6">{page.title}</h2>
-                        <div className="prose prose-sm font-serif text-gray-800 leading-relaxed columns-2 gap-6">
-                            {page.main_content}
-                        </div>
-                    </div>
-                 </div>
-              </div>
-            )}
-
-            {/* INSET/TEXT LAYOUT */}
-            {isInset && !isCover && (
-               <div className="p-10 pt-16 h-full flex flex-col bg-white">
-                  <span className="text-emerald-700 font-bold text-xs uppercase tracking-widest mb-2">{page.page_type}</span>
-                  <h2 className="font-serif text-4xl font-bold text-gray-900 mb-8 border-b-4 border-gray-900 pb-4">{page.title}</h2>
-                  
-                  <div className="flex-1 block">
-                     {/* Float image right */}
-                     <div className="float-right w-[50%] ml-6 mb-4">
-                        <div className="aspect-[3/4] bg-gray-100 w-full mb-2 shadow-md border-4 border-white ring-1 ring-gray-100">
-                          {imageUrl && (
-                            <img src={imageUrl} className="w-full h-full object-cover" alt="Detail" />
-                          )}
-                        </div>
-                        <p className="text-[9px] uppercase tracking-widest text-gray-400 text-right">
-                           {caption}
-                        </p>
-                     </div>
-
-                     <div className="text-base font-serif leading-relaxed text-gray-700 text-justify">
-                       {/* Drop Cap */}
-                       <span className="float-left text-6xl font-bold font-serif leading-[0.8] mr-3 mt-[-2px] text-gray-900">
-                         {page.main_content.charAt(0)}
-                       </span>
-                       {page.main_content.substring(1)}
-                       
-                       {quote && (
-                         <blockquote className="my-8 border-l-4 border-emerald-500 pl-4 italic text-xl text-gray-800 font-serif leading-tight clear-both">
-                           "{quote}"
-                         </blockquote>
-                       )}
-                     </div>
-                  </div>
-               </div>
-            )}
-
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const renderStep4 = () => (
+  const renderFinalView = () => (
     <div className="max-w-6xl mx-auto animate-in zoom-in-95 duration-500">
         
         <div className="flex flex-col md:flex-row justify-between items-center mb-8 sticky top-5 z-40 bg-white/90 backdrop-blur-md p-4 rounded-xl border border-gray-100 shadow-lg">
@@ -503,7 +332,14 @@ export const MagazineGenerator: React.FC = () => {
         </div>
 
         <div className="bg-gray-100 py-12 rounded-xl overflow-x-auto">
-           {state.layout?.pages.map(page => renderPage(page))}
+           {/* Delegate rendering to PageRenderer */}
+           {state.layout?.pages.map(page => (
+             <PageRenderer 
+                key={page.page_number} 
+                page={page} 
+                metadata={state.layout!.metadata} 
+             />
+           ))}
         </div>
 
         <div className="text-center py-12 text-gray-400 text-sm font-mono uppercase tracking-widest">
@@ -515,7 +351,7 @@ export const MagazineGenerator: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto">
       {/* STEPPER HEADER */}
-      {step < 4 && (
+      {step < 5 && (
         <div className="mb-12">
             <div className="flex justify-between items-center relative">
                 {/* Connector Line */}
@@ -551,6 +387,7 @@ export const MagazineGenerator: React.FC = () => {
         {step === 2 && renderStep2()}
         {step === 3 && renderStep3()}
         {step === 4 && renderStep4()}
+        {step === 5 && renderFinalView()}
       </div>
     </div>
   );
