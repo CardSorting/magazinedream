@@ -1,9 +1,8 @@
-import React, { useRef, useMemo, useState } from 'react';
-import { ImageAttachment, MagazineState } from '../types';
-import { generateMagazinePlan } from '../services/gemini';
+import React, { useRef, useState } from 'react';
+import { ImageAttachment, MagazineState, MagazinePage } from '../types';
+import { generateMagazinePlan, generateProAsset } from '../services/gemini';
 import { Button } from './ui/Button';
-import ReactMarkdown from 'react-markdown';
-import { Upload, FileText, Image as ImageIcon, X, ChevronLeft, ChevronRight, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Upload, FileText, Image as ImageIcon, X, ChevronLeft, ChevronRight, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Loader2 } from 'lucide-react';
 
 const STEPS = [
   { id: 1, title: 'The Narrative', icon: FileText, desc: 'Input your source text' },
@@ -13,15 +12,14 @@ const STEPS = [
 
 export const MagazineGenerator: React.FC = () => {
   const [step, setStep] = useState(1);
-  const [state, setState] = React.useState<MagazineState>({
+  const [state, setState] = useState<MagazineState>({
     transcript: '',
     images: [],
-    isGenerating: false,
-    result: null,
+    isGeneratingPlan: false,
+    layout: null,
     error: null,
   });
 
-  const [coverIndex, setCoverIndex] = React.useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,11 +60,6 @@ export const MagazineGenerator: React.FC = () => {
       ...prev,
       images: prev.images.filter((_, i) => i !== index),
     }));
-    if (coverIndex === index) {
-         setCoverIndex(0);
-    } else if (coverIndex > index) {
-         setCoverIndex(prev => prev - 1);
-    }
   };
 
   const handleGenerate = async () => {
@@ -75,51 +68,83 @@ export const MagazineGenerator: React.FC = () => {
       return;
     }
     
-    setState(prev => ({ ...prev, isGenerating: true, error: null, result: null }));
-    setCoverIndex(0);
+    setState(prev => ({ ...prev, isGeneratingPlan: true, error: null, layout: null }));
 
     try {
-      const result = await generateMagazinePlan(state.transcript, state.images);
-      setState(prev => ({ ...prev, result, isGenerating: false }));
-      setStep(4); // Move to result view
+      // 1. Generate the Text Plan
+      const layoutPlan = await generateMagazinePlan(state.transcript, state.images);
+      
+      // Initialize with no images generated yet
+      const pagesWithStatus = layoutPlan.pages.map(p => ({
+        ...p,
+        isGeneratingImage: true 
+      }));
+
+      setState(prev => ({ 
+        ...prev, 
+        layout: { ...layoutPlan, pages: pagesWithStatus }, 
+        isGeneratingPlan: false 
+      }));
+      
+      setStep(4); // Move to result view immediately
+
+      // 2. Trigger Asset Generation for each page
+      // We process them one by one or in small batches to be nice to the API
+      pagesWithStatus.forEach((page, index) => {
+        generatePageAsset(page, index);
+      });
+
     } catch (err) {
       setState(prev => ({ 
         ...prev, 
-        isGenerating: false, 
+        isGeneratingPlan: false, 
         error: err instanceof Error ? err.message : "An unexpected error occurred" 
       }));
     }
   };
 
-  // Extract metadata for the cover
-  const { title, tagline } = useMemo(() => {
-    if (!state.result) return { title: '', tagline: '' };
-    const titleMatch = state.result.match(/# MAGAZINE TITLE:\s*(.*)/);
-    const taglineMatch = state.result.match(/## TAGLINE:\s*(.*)/);
-    return {
-        title: titleMatch ? titleMatch[1].trim() : 'MAGAZINE',
-        tagline: taglineMatch ? taglineMatch[1].trim() : 'Editorial Edition'
-    };
-  }, [state.result]);
+  const generatePageAsset = async (page: MagazinePage, index: number) => {
+    try {
+      // Determine Aspect Ratio based on layout
+      let ratio: '3:4' | '16:9' | '4:3' = '3:4'; // default portrait
+      if (page.type === 'spread' || page.layout === 'full-bleed') {
+        ratio = '16:9'; // Wider for spreads/impact
+      } else if (page.layout === 'inset') {
+        ratio = '4:3';
+      }
 
-  // Clean content for display
-  const displayContent = useMemo(() => {
-    if (!state.result) return '';
-    return state.result
-        .replace(/# MAGAZINE TITLE:.*\n?/, '')
-        .replace(/## TAGLINE:.*\n?/, '')
-        .replace(/\*\*ESTIMATED PAGE COUNT:\*\*.*\n?/, '')
-        .replace(/\*\*OVERALL TONE:\*\*.*\n?/, '');
-  }, [state.result]);
+      // Generate using Nano Banana Pro
+      const assetUrl = await generateProAsset(page.imagePrompt, ratio);
 
-  const nextCover = () => {
-    if (state.images.length === 0) return;
-    setCoverIndex((prev) => (prev + 1) % state.images.length);
-  };
+      setState(prev => {
+        if (!prev.layout) return prev;
+        const newPages = [...prev.layout.pages];
+        newPages[index] = {
+          ...newPages[index],
+          generatedImageUrl: assetUrl,
+          isGeneratingImage: false
+        };
+        return {
+          ...prev,
+          layout: { ...prev.layout, pages: newPages }
+        };
+      });
 
-  const prevCover = () => {
-    if (state.images.length === 0) return;
-    setCoverIndex((prev) => (prev - 1 + state.images.length) % state.images.length);
+    } catch (error) {
+      console.error(`Failed to generate asset for page ${index + 1}`, error);
+      setState(prev => {
+        if (!prev.layout) return prev;
+        const newPages = [...prev.layout.pages];
+        newPages[index] = {
+          ...newPages[index],
+          isGeneratingImage: false, // Stop spinner even if failed
+        };
+        return {
+          ...prev,
+          layout: { ...prev.layout, pages: newPages }
+        };
+      });
+    }
   };
 
   const goNext = () => {
@@ -133,7 +158,6 @@ export const MagazineGenerator: React.FC = () => {
 
   // --- RENDER STEPS ---
 
-  // STEP 1: TRANSCRIPT
   const renderStep1 = () => (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-magazine-200 animate-in fade-in slide-in-from-right-4 duration-300">
       <div className="flex items-center justify-between mb-4">
@@ -157,13 +181,12 @@ export const MagazineGenerator: React.FC = () => {
     </div>
   );
 
-  // STEP 2: IMAGES
   const renderStep2 = () => (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-magazine-200 animate-in fade-in slide-in-from-right-4 duration-300">
       <div className="flex items-center justify-between mb-6">
         <div>
            <h2 className="text-2xl font-serif font-bold text-gray-900">The Visuals</h2>
-           <p className="text-gray-500 mt-1">Upload photography to anchor your story.</p>
+           <p className="text-gray-500 mt-1">Optional: Upload photography to influence the AI.</p>
         </div>
         <div className="text-right">
           <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
@@ -186,9 +209,11 @@ export const MagazineGenerator: React.FC = () => {
           onClick={() => fileInputRef.current?.click()}
           className="border-2 border-dashed border-gray-300 rounded-lg h-64 flex flex-col items-center justify-center text-gray-400 cursor-pointer hover:bg-gray-50 transition-colors"
         >
-          <ImageIcon className="w-12 h-12 mb-3 text-magazine-300" />
-          <span className="font-medium">Drop images here or click to browse</span>
-          <span className="text-sm mt-2 text-gray-400">Optional — AI can generate placeholders if empty</span>
+          <Sparkles className="w-12 h-12 mb-3 text-emerald-500" />
+          <span className="font-medium text-gray-900">Auto-Generation Enabled</span>
+          <span className="text-sm mt-2 text-gray-500 max-w-sm text-center">
+            If you don't upload images, "Nano Banana Pro" will generate bespoke photorealistic assets for every page automatically.
+          </span>
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-h-[400px] overflow-y-auto pr-2">
@@ -219,50 +244,43 @@ export const MagazineGenerator: React.FC = () => {
             <ArrowLeft className="w-4 h-4" /> Back
          </Button>
          <Button onClick={goNext}>
-            Next: Review <ArrowRight className="w-4 h-4" />
+            Next: Production <ArrowRight className="w-4 h-4" />
          </Button>
       </div>
     </div>
   );
 
-  // STEP 3: REVIEW
   const renderStep3 = () => (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-magazine-200 animate-in fade-in slide-in-from-right-4 duration-300">
        <div className="text-center max-w-lg mx-auto py-8">
           <LayoutTemplate className="w-16 h-16 mx-auto text-magazine-800 mb-6" />
           <h2 className="text-3xl font-serif font-bold text-gray-900 mb-2">Ready to Publish?</h2>
           <p className="text-gray-600 mb-8">
-            The AI will now analyze <span className="font-bold">{state.transcript.split(' ').length} words</span> and <span className="font-bold">{state.images.length} images</span> to construct your editorial plan.
+            The AI will rewrite your text and <span className="text-emerald-700 font-bold">generate custom artwork</span> for every page using Nano Banana Pro.
           </p>
 
           <div className="bg-magazine-50 rounded-xl p-6 mb-8 text-left border border-magazine-200">
-             <h3 className="font-sans text-xs font-bold uppercase tracking-widest text-gray-500 mb-4">Manifest</h3>
+             <h3 className="font-sans text-xs font-bold uppercase tracking-widest text-gray-500 mb-4">Production Manifest</h3>
              <div className="flex items-center gap-3 mb-3">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                <span className="text-gray-900 font-medium">Transcript Loaded</span>
+                <span className="text-gray-900 font-medium">Editor: Gemini 3 Pro (Plan & Copy)</span>
              </div>
              <div className="flex items-center gap-3">
-                {state.images.length > 0 ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                ) : (
-                    <div className="w-5 h-5 rounded-full border-2 border-gray-300" />
-                )}
-                <span className="text-gray-900 font-medium">
-                    {state.images.length > 0 ? `${state.images.length} Visual Assets Ready` : 'No Custom Visuals (AI will generate)'}
-                </span>
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                <span className="text-gray-900 font-medium">Art Director: Nano Banana Pro (Visuals)</span>
              </div>
           </div>
 
           <div className="flex gap-4 justify-center">
-             <Button variant="secondary" onClick={goBack} disabled={state.isGenerating}>
+             <Button variant="secondary" onClick={goBack} disabled={state.isGeneratingPlan}>
                 Back
              </Button>
              <Button 
                 onClick={handleGenerate} 
-                isLoading={state.isGenerating}
-                className="px-12"
+                isLoading={state.isGeneratingPlan}
+                className="px-12 bg-gray-900 text-white"
              >
-                Generate Layout
+                Generate Issue
              </Button>
           </div>
           {state.error && (
@@ -274,84 +292,119 @@ export const MagazineGenerator: React.FC = () => {
     </div>
   );
 
-  // STEP 4: RESULT
-  const renderStep4 = () => (
-    <div className="bg-white p-0 rounded-xl shadow-2xl border border-magazine-200 overflow-hidden flex flex-col md:flex-row h-[800px] animate-in zoom-in-95 duration-500">
-        {/* LEFT: COVER VIEW */}
-        <div className="md:w-5/12 relative bg-gray-900 h-full group">
-            {state.images.length > 0 && state.images[coverIndex] ? (
-                <img 
-                    src={state.images[coverIndex].previewUrl} 
-                    alt="Cover"
-                    className="w-full h-full object-cover opacity-85"
-                />
-            ) : (
-                <div className="w-full h-full bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center">
-                    <span className="text-white/20 font-serif text-4xl">NO IMAGE</span>
-                </div>
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
-            
-            <div className="absolute top-12 left-0 right-0 text-center px-8">
-                <h1 className="font-serif text-4xl md:text-5xl font-bold text-white tracking-tight mb-3 uppercase drop-shadow-lg leading-tight">
-                    {title}
-                </h1>
-                <p className="font-sans text-white/90 tracking-[0.3em] text-xs font-semibold uppercase border-t border-b border-white/30 py-2 inline-block">
-                    {tagline}
-                </p>
-            </div>
+  const renderPage = (page: MagazinePage) => {
+    // Styles based on layout type
+    const isCover = page.type === 'cover';
+    const isSplit = page.layout === 'split-half';
+    const isFull = page.layout === 'full-bleed';
 
-            <div className="absolute bottom-6 left-6 right-6 flex justify-between items-end text-white/70 font-mono text-[10px] tracking-widest uppercase">
-                <div className="flex flex-col gap-1">
-                    <span>Issue 01</span>
-                    <span>Vol. 01</span>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                    <span>{new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
-                    <span>U.S. $15.99</span>
-                </div>
-            </div>
-
-            {state.images.length > 1 && (
-                <>
-                    <button onClick={prevCover} className="absolute left-2 top-1/2 bg-white/10 p-2 rounded-full text-white hover:bg-white/30 transition-all opacity-0 group-hover:opacity-100">
-                        <ChevronLeft className="w-5 h-5" />
-                    </button>
-                    <button onClick={nextCover} className="absolute right-2 top-1/2 bg-white/10 p-2 rounded-full text-white hover:bg-white/30 transition-all opacity-0 group-hover:opacity-100">
-                        <ChevronRight className="w-5 h-5" />
-                    </button>
-                </>
-            )}
+    return (
+      <div key={page.pageNumber} className="bg-white shadow-xl rounded-sm overflow-hidden mb-12 border border-gray-200 min-h-[800px] flex flex-col md:flex-row relative group">
+        
+        {/* Folio */}
+        <div className="absolute top-4 right-4 z-20 text-[10px] font-mono tracking-widest text-gray-400">
+          P. {page.pageNumber.toString().padStart(2, '0')}
         </div>
 
-        {/* RIGHT: CONTENT PLAN */}
-        <div className="md:w-7/12 bg-white h-full overflow-y-auto custom-scrollbar flex flex-col relative">
-            <div className="sticky top-0 bg-white/95 backdrop-blur z-10 px-8 py-6 border-b border-gray-100 flex justify-between items-center">
-                 <h3 className="font-sans text-xs font-bold uppercase tracking-widest text-gray-400">Editorial Plan</h3>
-                 <Button variant="secondary" onClick={() => setStep(1)} className="text-xs py-1 px-3 h-8">
-                    Start Over
-                 </Button>
+        {/* --- VISUAL LAYER --- */}
+        <div className={`relative overflow-hidden bg-gray-100 ${
+          isCover ? 'w-full h-[600px] md:h-auto md:absolute md:inset-0' :
+          isFull ? 'w-full h-[400px] md:h-[500px]' :
+          isSplit ? 'md:w-1/2 min-h-[400px]' :
+          'w-full h-64 md:h-80' // inset
+        } ${isCover ? 'z-0' : 'z-0'}`}>
+          
+          {page.generatedImageUrl ? (
+            <img 
+              src={page.generatedImageUrl} 
+              alt={page.imagePrompt}
+              className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 p-8 text-center bg-gray-50">
+               {page.isGeneratingImage ? (
+                  <>
+                    <Loader2 className="w-8 h-8 animate-spin mb-3 text-emerald-600" />
+                    <span className="text-xs font-mono uppercase tracking-widest animate-pulse">Painting Pixels...</span>
+                  </>
+               ) : (
+                  <span className="text-xs font-mono">Image Generation Failed</span>
+               )}
             </div>
-            
-            <div className="p-8 prose prose-stone max-w-none">
-                <ReactMarkdown 
-                    components={{
-                    h1: ({node, ...props}) => <h1 className="font-serif text-3xl font-bold mb-4 text-gray-900 mt-8" {...props} />,
-                    h2: ({node, ...props}) => <h2 className="font-serif text-xl font-semibold mt-6 mb-3 text-gray-800" {...props} />,
-                    h3: ({node, ...props}) => <h3 className="font-sans text-xs font-bold uppercase tracking-widest mt-10 mb-2 text-gray-500 border-t pt-4" {...props} />,
-                    strong: ({node, ...props}) => <strong className="font-semibold text-gray-900" {...props} />,
-                    }}
-                >
-                    {displayContent}
-                </ReactMarkdown>
-            </div>
+          )}
+          
+          {/* Cover Overlay Gradient */}
+          {isCover && <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />}
+        </div>
+
+        {/* --- CONTENT LAYER --- */}
+        <div className={`relative p-8 md:p-12 flex flex-col justify-center ${
+          isCover ? 'z-10 mt-auto h-full justify-end text-white w-full' : 
+          isFull ? 'bg-white' :
+          isSplit ? 'md:w-1/2 bg-white' :
+          'bg-white'
+        }`}>
+           {/* Section Divider */}
+           {!isCover && (
+             <div className="w-8 h-1 bg-gray-900 mb-6" />
+           )}
+
+           {page.subtitle && (
+             <span className={`text-xs font-bold uppercase tracking-[0.2em] mb-3 block ${isCover ? 'text-emerald-400' : 'text-emerald-700'}`}>
+               {page.subtitle}
+             </span>
+           )}
+           
+           <h2 className={`font-serif font-bold leading-tight mb-6 ${
+             isCover ? 'text-5xl md:text-7xl mb-4' : 'text-3xl md:text-4xl text-gray-900'
+           }`}>
+             {page.title}
+           </h2>
+
+           {page.content && (
+             <div className={`prose max-w-none leading-relaxed font-serif ${
+               isCover ? 'hidden' : 'text-gray-600 prose-p:mb-4'
+             }`}>
+               <p className="whitespace-pre-line">{page.content}</p>
+             </div>
+           )}
+
+           {page.pullQuote && !isCover && (
+             <blockquote className="mt-8 border-l-2 border-emerald-500 pl-6 italic text-xl font-serif text-gray-800">
+               "{page.pullQuote}"
+             </blockquote>
+           )}
+        </div>
+
+      </div>
+    );
+  };
+
+  const renderStep4 = () => (
+    <div className="max-w-4xl mx-auto animate-in zoom-in-95 duration-500">
+        
+        <div className="flex justify-between items-center mb-8 sticky top-20 z-30 bg-white/90 backdrop-blur-sm p-4 rounded-lg border border-gray-100 shadow-sm">
+           <div>
+              <h2 className="font-bold text-gray-900 text-lg">{state.layout?.title}</h2>
+              <p className="text-xs text-gray-500 uppercase tracking-widest">{state.layout?.tagline}</p>
+           </div>
+           <Button variant="secondary" onClick={() => setStep(1)} className="text-xs h-9">
+              Create New Issue
+           </Button>
+        </div>
+
+        <div className="space-y-4">
+           {state.layout?.pages.map(page => renderPage(page))}
+        </div>
+
+        <div className="text-center py-12 text-gray-400 text-sm font-mono uppercase tracking-widest">
+           — End of Issue —
         </div>
     </div>
   );
 
   return (
     <div className="max-w-5xl mx-auto">
-      
       {/* STEPPER HEADER */}
       {step < 4 && (
         <div className="mb-12">

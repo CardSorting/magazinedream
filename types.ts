@@ -12,11 +12,31 @@ export interface ImageAttachment {
   mimeType: string;
 }
 
+export interface MagazinePage {
+  pageNumber: number;
+  type: 'cover' | 'article' | 'visual' | 'spread';
+  title: string;
+  subtitle?: string;
+  content: string;
+  pullQuote?: string;
+  imagePrompt: string; // The prompt for the AI image generator
+  layout: 'full-bleed' | 'split-half' | 'inset' | 'text-only';
+  generatedImageUrl?: string; // populated after generation
+  isGeneratingImage?: boolean;
+}
+
+export interface MagazineLayout {
+  title: string;
+  tagline: string;
+  tone: string;
+  pages: MagazinePage[];
+}
+
 export interface MagazineState {
   transcript: string;
   images: ImageAttachment[];
-  isGenerating: boolean;
-  result: string | null;
+  isGeneratingPlan: boolean;
+  layout: MagazineLayout | null;
   error: string | null;
 }
 
