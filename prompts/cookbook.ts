@@ -1,3 +1,4 @@
+import { Type } from "@google/genai";
 import { PublicationStyle, CookbookStyleId } from "../types";
 import { buildSystemPrompt } from "./base";
 
@@ -42,101 +43,170 @@ export const getCookbookStyleById = (id: CookbookStyleId): PublicationStyle => {
   return COOKBOOK_STYLES[id] || COOKBOOK_STYLES.rustic_homey;
 };
 
-// --- SCHEMA ---
-// (Schema remains unchanged from previous implementation, omitting for brevity in this refactor view but it is assumed to be the same JSON schema)
-export const COOKBOOK_SCHEMA = {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "AICookbookArtifact",
-  "description": "A finished cookbook artifact.",
-  "type": "object",
-  "required": ["metadata", "cookbook_style", "front_matter", "chapters"],
-  "additionalProperties": false,
-  "properties": {
-    "metadata": {
-      "type": "object",
-      "required": ["title", "tagline", "cuisine_focus", "difficulty_profile", "estimated_recipe_count", "dietary_scope"],
-      "properties": {
-        "title": { "type": "string" },
-        "tagline": { "type": "string" },
-        "cuisine_focus": { "type": "string" },
-        "difficulty_profile": { "type": "string", "enum": ["beginner", "home_cook", "enthusiast", "mixed"] },
-        "estimated_recipe_count": { "type": "integer" },
-        "dietary_scope": { "type": "array", "items": { "type": "string" } }
-      }
+// --- SCHEMAS ---
+
+// 1. BLUEPRINT SCHEMA: Structure, Metadata, Front Matter, Recipe Titles (No detailed steps)
+export const COOKBOOK_BLUEPRINT_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    metadata: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        tagline: { type: Type.STRING },
+        cuisine_focus: { type: Type.STRING },
+        difficulty_profile: { type: Type.STRING, enum: ["beginner", "home_cook", "enthusiast", "mixed"] },
+        estimated_recipe_count: { type: Type.INTEGER },
+        dietary_scope: { type: Type.ARRAY, items: { type: Type.STRING } }
+      },
+      required: ["title", "tagline", "cuisine_focus", "difficulty_profile", "estimated_recipe_count", "dietary_scope"]
     },
-    "cookbook_style": {
-      "type": "object",
-      "required": ["editorial_voice", "layout_density", "photo_style", "color_mood", "measurement_system", "style_locked"],
-      "properties": {
-        "editorial_voice": { "type": "string" },
-        "layout_density": { "type": "string" },
-        "photo_style": { "type": "string" },
-        "color_mood": { "type": "string" },
-        "measurement_system": { "type": "string" },
-        "style_locked": { "type": "boolean" }
-      }
+    cookbook_style: {
+      type: Type.OBJECT,
+      properties: {
+        editorial_voice: { type: Type.STRING },
+        layout_density: { type: Type.STRING },
+        photo_style: { type: Type.STRING },
+        color_mood: { type: Type.STRING },
+        measurement_system: { type: Type.STRING },
+        style_locked: { type: Type.BOOLEAN }
+      },
+      required: ["editorial_voice", "layout_density", "photo_style", "color_mood", "measurement_system", "style_locked"]
     },
-    "front_matter": {
-      "type": "object",
-      "required": ["introduction", "how_to_use_this_book"],
-      "properties": {
-        "introduction": { "type": "string" },
-        "how_to_use_this_book": { "type": "string" },
-        "pantry_guide": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "why_it_matters": { "type": "string" } } } },
-        "equipment_guide": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "use_case": { "type": "string" } } } },
-        "safety_and_food_handling_note": { "type": "string" }
-      }
+    front_matter: {
+      type: Type.OBJECT,
+      properties: {
+        introduction: { type: Type.STRING },
+        how_to_use_this_book: { type: Type.STRING },
+        pantry_guide: { 
+          type: Type.ARRAY, 
+          items: { 
+            type: Type.OBJECT, 
+            properties: { name: { type: Type.STRING }, why_it_matters: { type: Type.STRING } } 
+          } 
+        },
+        safety_and_food_handling_note: { type: Type.STRING }
+      },
+      required: ["introduction", "how_to_use_this_book", "pantry_guide", "safety_and_food_handling_note"]
     },
-    "chapters": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["chapter_number", "title", "chapter_purpose", "recipes"],
-        "properties": {
-          "chapter_number": { "type": "integer" },
-          "title": { "type": "string" },
-          "chapter_purpose": { "type": "string" },
-          "recipes": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": ["recipe_id", "title", "ingredients", "steps"],
-              "properties": {
-                "recipe_id": { "type": "string" },
-                "title": { "type": "string" },
-                "one_line_hook": { "type": "string" },
-                "headnote_story": { "type": "string" },
-                "yield": { "type": "object", "properties": { "quantity": { "type": "number" }, "unit": { "type": "string" } } },
-                "time": { "type": "object", "properties": { "prep_minutes": { "type": "integer" }, "cook_minutes": { "type": "integer" }, "total_minutes": { "type": "integer" } } },
-                "difficulty": { "type": "string" },
-                "ingredients": { "type": "array", "items": { "type": "object", "properties": { "item": { "type": "string" }, "quantity": { "type": "number" }, "unit": { "type": "string" }, "prep": { "type": "string" } } } },
-                "steps": { "type": "array", "items": { "type": "object", "properties": { "step_number": { "type": "integer" }, "instruction": { "type": "string" }, "timer_minutes": { "type": "integer" }, "warning": { "type": "string" } } } },
-                "chef_notes": { "type": "object", "properties": { "success_tips": { "type": "array", "items": { "type": "string" } }, "common_mistakes": { "type": "array", "items": { "type": "string" } } } },
-                "image_plan": { "type": "array", "items": { "type": "object", "properties": { "caption": { "type": "string" } } } }
-              }
+    chapters: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          chapter_number: { type: Type.INTEGER },
+          title: { type: Type.STRING },
+          chapter_purpose: { type: Type.STRING },
+          recipes: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                recipe_id: { type: Type.STRING },
+                title: { type: Type.STRING },
+                one_line_hook: { type: Type.STRING },
+                difficulty: { type: Type.STRING }
+              },
+              required: ["recipe_id", "title", "one_line_hook", "difficulty"]
             }
           }
-        }
+        },
+        required: ["chapter_number", "title", "chapter_purpose", "recipes"]
       }
     }
-  }
+  },
+  required: ["metadata", "cookbook_style", "front_matter", "chapters"]
 };
 
-// --- SYSTEM PROMPT ---
+// 2. SINGLE RECIPE SCHEMA: Detailed content for ONE recipe
+export const SINGLE_RECIPE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    headnote_story: { type: Type.STRING },
+    yield: { 
+      type: Type.OBJECT, 
+      properties: { quantity: { type: Type.NUMBER }, unit: { type: Type.STRING } },
+      required: ["quantity", "unit"]
+    },
+    time: { 
+      type: Type.OBJECT, 
+      properties: { prep_minutes: { type: Type.INTEGER }, cook_minutes: { type: Type.INTEGER }, total_minutes: { type: Type.INTEGER } },
+      required: ["prep_minutes", "cook_minutes", "total_minutes"]
+    },
+    ingredients: { 
+      type: Type.ARRAY, 
+      items: { 
+        type: Type.OBJECT, 
+        properties: { 
+          item: { type: Type.STRING }, 
+          quantity: { type: Type.NUMBER }, 
+          unit: { type: Type.STRING }, 
+          prep: { type: Type.STRING } 
+        },
+        required: ["item"] 
+      } 
+    },
+    steps: { 
+      type: Type.ARRAY, 
+      items: { 
+        type: Type.OBJECT, 
+        properties: { 
+          step_number: { type: Type.INTEGER }, 
+          instruction: { type: Type.STRING }, 
+          timer_minutes: { type: Type.INTEGER }, 
+          warning: { type: Type.STRING } 
+        },
+        required: ["step_number", "instruction"] 
+      } 
+    },
+    chef_notes: { 
+      type: Type.OBJECT, 
+      properties: { 
+        success_tips: { type: Type.ARRAY, items: { type: Type.STRING } }, 
+        common_mistakes: { type: Type.ARRAY, items: { type: Type.STRING } } 
+      },
+      required: ["success_tips"]
+    },
+    image_plan: { 
+      type: Type.ARRAY, 
+      items: { 
+        type: Type.OBJECT, 
+        properties: { caption: { type: Type.STRING } },
+        required: ["caption"]
+      } 
+    }
+  },
+  required: ["headnote_story", "yield", "time", "ingredients", "steps", "chef_notes", "image_plan"]
+};
 
-export const getCookbookSystemPrompt = (styleId: CookbookStyleId): string => {
+// --- SYSTEM PROMPTS ---
+
+export const getCookbookBlueprintSystemPrompt = (styleId: CookbookStyleId): string => {
   const style = getCookbookStyleById(styleId);
-
   return buildSystemPrompt(
-    "James Beard Award-winning Cookbook Author and Food Editor",
+    "Cookbook Architect",
     [
-      "Create a cohesive cookbook structure based on the user's cuisine or theme.",
-      "Generate recipes that are structurally sound, with accurate times and logical steps.",
-      "Ensure the 'editorial_voice' matches the selected style."
+      "Analyze the request.",
+      "Design a complete cookbook structure (Blueprint).",
+      "Define chapters and recipe titles/hooks.",
+      "Write the front matter (Intro, Pantry Guide).",
+      "DO NOT generate detailed ingredients or steps yet."
     ],
     style,
-    `- **Culinary Logic**: Recipes must be cookable. Avoid impossible steps.
-- **Visual Description**: Use the 'image_plan' to describe the finished dish for the photographer.
-- **Headnotes**: Write engaging intro stories for recipes that hook the reader.`
+    "Ensure the flow of recipes makes culinary sense (e.g., Apps -> Mains -> Desserts)."
+  );
+};
+
+export const getRecipeExpansionPrompt = (styleId: CookbookStyleId, bookContext: string): string => {
+  const style = getCookbookStyleById(styleId);
+  return buildSystemPrompt(
+    "James Beard Award-winning Recipe Developer",
+    [
+      "You are writing ONE specific recipe for a larger cookbook.",
+      "Adhere strictly to the book context provided below.",
+      "Generate structurally sound recipes with accurate times and logical steps."
+    ],
+    style,
+    `BOOK CONTEXT:\n${bookContext}\n\n- **Culinary Logic**: Recipes must be cookable.\n- **Visual Description**: Use the 'image_plan' to describe the finished dish.\n- **Headnotes**: Write engaging intro stories.`
   );
 };

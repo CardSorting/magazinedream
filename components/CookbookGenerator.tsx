@@ -1,18 +1,29 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CookbookState, CookbookArtifact, CookbookRecipe, CookbookStyleId } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
 import { generateMagazinePDF } from '../lib/pdf-service';
 import { useMedia } from '../hooks/use-media';
-import { COOKBOOK_STYLES, COOKBOOK_SCHEMA, getCookbookSystemPrompt, getCookbookStyleById } from '../prompts/cookbook';
+import { 
+  COOKBOOK_STYLES, 
+  COOKBOOK_BLUEPRINT_SCHEMA, 
+  SINGLE_RECIPE_SCHEMA,
+  getCookbookBlueprintSystemPrompt, 
+  getRecipeExpansionPrompt,
+  getCookbookStyleById 
+} from '../prompts/cookbook';
 import { Button } from './ui/Button';
 import { RecipeRenderer } from './cookbook/RecipeRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, ChefHat } from 'lucide-react';
+import { 
+  FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, 
+  CheckCircle2, Sparkles, Download, X, Upload, Palette, ChefHat, 
+  Lock, RefreshCw, ChevronRight, UtensilsCrossed
+} from 'lucide-react';
 
 const STEPS = [
   { id: 1, title: 'Concept', icon: FileText, desc: 'Cuisine Focus' },
   { id: 2, title: 'Aesthetic', icon: Palette, desc: 'Visual Style' },
   { id: 3, title: 'Reference', icon: ImageIcon, desc: 'Photos' },
-  { id: 4, title: 'Publish', icon: LayoutTemplate, desc: 'Recipes' },
+  { id: 4, title: 'Production', icon: LayoutTemplate, desc: 'Recipes' },
 ];
 
 export const CookbookGenerator: React.FC = () => {
@@ -27,13 +38,19 @@ export const CookbookGenerator: React.FC = () => {
   });
   const [isExporting, setIsExporting] = useState(false);
   
+  // Interactive Generation State
+  const [activeChapterIndex, setActiveChapterIndex] = useState(0);
+  const [activeRecipeIndex, setActiveRecipeIndex] = useState(0);
+  const [isGeneratingRecipe, setIsGeneratingRecipe] = useState(false);
+
   const { media, fileInputRef, handleFileChange, removeMedia, triggerUpload } = useMedia(true);
 
   React.useEffect(() => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
 
-  const handleGenerate = async () => {
+  // STEP 1: GENERATE BLUEPRINT (Structure Only)
+  const handleGenerateBlueprint = async () => {
     if (!state.transcript.trim()) {
       setState(prev => ({ ...prev, error: "Please enter a cuisine concept." }));
       return;
@@ -42,23 +59,27 @@ export const CookbookGenerator: React.FC = () => {
     setState(prev => ({ ...prev, isGeneratingPlan: true, error: null, layout: null }));
 
     try {
-      const systemPrompt = getCookbookSystemPrompt(state.selectedStyleId);
+      const systemPrompt = getCookbookBlueprintSystemPrompt(state.selectedStyleId);
 
-      // Use Generic Layout Generator
+      // Generate only the structure
       const artifact = await generateStructuredLayout<CookbookArtifact>(
         state.transcript, 
         state.images, 
         systemPrompt, 
-        COOKBOOK_SCHEMA,
-        "COOKBOOK CONCEPT"
+        COOKBOOK_BLUEPRINT_SCHEMA,
+        "COOKBOOK BLUEPRINT REQUEST"
       );
       
-      // Initialize state for the first recipe of the first chapter for preview
-      const chaptersWithStatus = artifact.chapters.map(chapter => ({
+      // Initialize chapters/recipes with empty content arrays for manual generation later
+      const chaptersWithStatus = (artifact.chapters || []).map(chapter => ({
         ...chapter,
-        recipes: chapter.recipes.map(recipe => ({
+        recipes: (chapter.recipes || []).map(recipe => ({
             ...recipe,
-            isGeneratingImage: true // Mark as needing generation
+            ingredients: [],
+            steps: [],
+            time: { prep_minutes: 0, cook_minutes: 0, total_minutes: 0 },
+            yield: { quantity: 0, unit: 'servings' },
+            isGeneratingImage: false 
         }))
       }));
 
@@ -69,13 +90,11 @@ export const CookbookGenerator: React.FC = () => {
       }));
       
       setStep(4);
-
-      // Trigger asset generation for the very first recipe to start
-      if (chaptersWithStatus[0]?.recipes[0]) {
-         generateRecipeAsset(0, 0, chaptersWithStatus[0].recipes[0]);
-      }
+      setActiveChapterIndex(0);
+      setActiveRecipeIndex(0);
 
     } catch (err) {
+      console.error("Blueprint Error:", err);
       setState(prev => ({ 
         ...prev, 
         isGeneratingPlan: false, 
@@ -84,44 +103,110 @@ export const CookbookGenerator: React.FC = () => {
     }
   };
 
-  const generateRecipeAsset = async (chapterIndex: number, recipeIndex: number, recipe: CookbookRecipe) => {
+  // STEP 2: GENERATE SINGLE RECIPE CONTENT
+  const handleGenerateRecipe = async (cIdx: number, rIdx: number) => {
+    if (!state.layout) return;
+    
+    setIsGeneratingRecipe(true);
+    const chapter = state.layout.chapters[cIdx];
+    const recipe = chapter.recipes[rIdx];
+
+    try {
+      // 1. Context for the AI
+      const bookContext = `
+        Cookbook Title: ${state.layout.metadata.title}
+        Cuisine Focus: ${state.layout.metadata.cuisine_focus}
+        Chapter: ${chapter.title} - ${chapter.chapter_purpose}
+        Recipe Title: ${recipe.title}
+        Recipe Hook: ${recipe.one_line_hook}
+        Difficulty: ${recipe.difficulty}
+      `;
+
+      const systemPrompt = getRecipeExpansionPrompt(state.selectedStyleId, bookContext);
+
+      // 2. Generate Content
+      const content = await generateStructuredLayout<Partial<CookbookRecipe>>(
+        `Generate detailed recipe content for: ${recipe.title}`, 
+        [], 
+        systemPrompt, 
+        SINGLE_RECIPE_SCHEMA,
+        "RECIPE CONTENT REQUEST"
+      );
+
+      // 3. Update State
+      setState(prev => {
+        if (!prev.layout) return prev;
+        const newChapters = [...prev.layout.chapters];
+        const newRecipes = [...newChapters[cIdx].recipes];
+        
+        newRecipes[rIdx] = {
+          ...newRecipes[rIdx],
+          ...content,
+          isGeneratingImage: true 
+        };
+        
+        newChapters[cIdx] = { ...newChapters[cIdx], recipes: newRecipes };
+        return { ...prev, layout: { ...prev.layout, chapters: newChapters } };
+      });
+
+      // 4. Trigger Image Generation
+      generateRecipeAsset(cIdx, rIdx, recipe.title, content.image_plan?.[0]?.caption || recipe.title);
+
+    } catch (err) {
+      console.error("Recipe Gen Error:", err);
+      setState(prev => ({...prev, error: "Failed to generate recipe content."}));
+    } finally {
+      setIsGeneratingRecipe(false);
+    }
+  };
+
+  const generateRecipeAsset = async (cIdx: number, rIdx: number, title: string, caption: string) => {
     try {
       const style = getCookbookStyleById(state.selectedStyleId);
-      // Use the image plan caption if available, otherwise fallback to title
-      const photoConcept = recipe.image_plan?.[0]?.caption || `Delicious ${recipe.title}`;
-      const prompt = `${photoConcept}.`;
+      const prompt = `${caption}. Recipe: ${title}`;
       
       const assetUrl = await generateVisualAsset(prompt, style.imagePromptModifier, '4:3');
 
       setState(prev => {
         if (!prev.layout) return prev;
         const newChapters = [...prev.layout.chapters];
-        const newRecipes = [...newChapters[chapterIndex].recipes];
+        const newRecipes = [...newChapters[cIdx].recipes];
         
-        newRecipes[recipeIndex] = {
-          ...newRecipes[recipeIndex],
+        newRecipes[rIdx] = {
+          ...newRecipes[rIdx],
           generatedImageUrl: assetUrl,
           isGeneratingImage: false
         };
         
-        newChapters[chapterIndex] = { ...newChapters[chapterIndex], recipes: newRecipes };
-        
-        return {
-          ...prev,
-          layout: { ...prev.layout, chapters: newChapters }
-        };
+        newChapters[cIdx] = { ...newChapters[cIdx], recipes: newRecipes };
+        return { ...prev, layout: { ...prev.layout, chapters: newChapters } };
       });
 
     } catch (error) {
-      console.error(`Failed to generate asset for recipe ${recipe.title}`, error);
+      console.error(`Failed to generate asset for recipe ${title}`, error);
       setState(prev => {
         if (!prev.layout) return prev;
         const newChapters = [...prev.layout.chapters];
-        const newRecipes = [...newChapters[chapterIndex].recipes];
-        newRecipes[recipeIndex] = { ...newRecipes[recipeIndex], isGeneratingImage: false };
-        newChapters[chapterIndex] = { ...newChapters[chapterIndex], recipes: newRecipes };
+        const newRecipes = [...newChapters[cIdx].recipes];
+        newRecipes[rIdx] = { ...newRecipes[rIdx], isGeneratingImage: false };
+        newChapters[cIdx] = { ...newChapters[cIdx], recipes: newRecipes };
         return { ...prev, layout: { ...prev.layout, chapters: newChapters } };
       });
+    }
+  };
+
+  const handleApproveAndNext = () => {
+    if (!state.layout) return;
+    const currentChapter = state.layout.chapters[activeChapterIndex];
+    
+    // Check if we can move to next recipe in same chapter
+    if (activeRecipeIndex < currentChapter.recipes.length - 1) {
+      setActiveRecipeIndex(prev => prev + 1);
+    } 
+    // Or move to next chapter
+    else if (activeChapterIndex < state.layout.chapters.length - 1) {
+      setActiveChapterIndex(prev => prev + 1);
+      setActiveRecipeIndex(0);
     }
   };
 
@@ -260,78 +345,195 @@ export const CookbookGenerator: React.FC = () => {
          <Button variant="secondary" onClick={() => setStep(2)}>
             <ArrowLeft className="w-4 h-4" /> Back
          </Button>
-         <Button onClick={handleGenerate} isLoading={state.isGeneratingPlan}>
-            <Sparkles className="w-4 h-4" /> Generate Cookbook
+         <Button onClick={handleGenerateBlueprint} isLoading={state.isGeneratingPlan}>
+            <Sparkles className="w-4 h-4" /> Generate Blueprint
          </Button>
       </div>
     </div>
   );
 
-  const renderStep4 = () => (
-    <div className="max-w-6xl mx-auto animate-in zoom-in-95 duration-500">
-        
-        <div className="flex flex-col md:flex-row justify-between items-center mb-8 sticky top-5 z-40 bg-white/90 backdrop-blur-md p-4 rounded-xl border border-gray-100 shadow-lg">
-           <div className="mb-4 md:mb-0">
-              <h2 className="font-bold text-gray-900 text-lg font-serif">{state.layout?.metadata.title}</h2>
-              <p className="text-xs text-gray-500 uppercase tracking-widest">{state.layout?.metadata.cuisine_focus}</p>
-           </div>
-           
-           <div className="flex gap-3">
-             <Button variant="outline" onClick={() => setStep(1)} className="text-xs h-10">
-                New Book
-             </Button>
-             <Button 
-                onClick={handleExportPDF} 
-                disabled={isExporting}
-                isLoading={isExporting}
-                className="bg-amber-700 hover:bg-amber-800 text-white h-10 text-xs shadow-md"
-             >
-                <Download className="w-4 h-4" />
-                Export PDF
-             </Button>
-           </div>
-        </div>
+  const renderStep4 = () => {
+    if (!state.layout) return null;
+    
+    const activeChapter = state.layout.chapters[activeChapterIndex];
+    const activeRecipe = activeChapter?.recipes[activeRecipeIndex];
+    const isCompleted = activeRecipe?.ingredients?.length > 0;
 
-        <div className="bg-gray-200 py-12 rounded-xl overflow-x-auto">
-           {/* Render all recipes from all chapters sequentially */}
-           {state.layout?.chapters.flatMap((chapter, cIdx) => 
-               chapter.recipes.map((recipe, rIdx) => (
-                   <RecipeRenderer 
-                      key={`${cIdx}-${rIdx}`} 
-                      recipe={recipe} 
-                      isGenerating={!!recipe.isGeneratingImage}
-                   />
-               ))
-           )}
-        </div>
-        
-        <div className="text-center py-12 text-gray-400 text-sm font-serif italic">
-           Bon Appétit
-        </div>
-    </div>
-  );
+    return (
+      <div className="max-w-7xl mx-auto animate-in zoom-in-95 duration-500 h-[calc(100vh-140px)] flex gap-6">
+          
+          {/* SIDEBAR NAVIGATION */}
+          <div className="w-80 shrink-0 bg-white rounded-xl shadow-lg border border-gray-100 flex flex-col overflow-hidden">
+             <div className="p-4 border-b border-gray-100 bg-amber-50">
+                <h3 className="font-serif font-bold text-gray-900">{state.layout.metadata.title}</h3>
+                <p className="text-xs text-amber-700 mt-1 uppercase tracking-wider">{state.layout.metadata.cuisine_focus}</p>
+             </div>
+             
+             <div className="flex-1 overflow-y-auto p-2 space-y-4">
+               {state.layout.chapters.map((chapter, cIdx) => (
+                 <div key={cIdx}>
+                    <div className="px-3 py-2 text-xs font-bold text-amber-600 uppercase tracking-widest sticky top-0 bg-white z-10 flex items-center justify-between">
+                       <span>Chapter {chapter.chapter_number}</span>
+                       <UtensilsCrossed className="w-3 h-3 opacity-50" />
+                    </div>
+                    <div className="space-y-1">
+                      {chapter.recipes.map((recipe, rIdx) => {
+                        const isActive = cIdx === activeChapterIndex && rIdx === activeRecipeIndex;
+                        const hasContent = recipe.ingredients?.length > 0;
+                        
+                        return (
+                          <button
+                            key={rIdx}
+                            onClick={() => { setActiveChapterIndex(cIdx); setActiveRecipeIndex(rIdx); }}
+                            className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all flex items-center justify-between group ${
+                              isActive 
+                                ? 'bg-amber-600 text-white shadow-md' 
+                                : 'hover:bg-gray-100 text-gray-600'
+                            }`}
+                          >
+                            <span className="truncate font-serif">{recipe.title}</span>
+                            {hasContent ? (
+                              <CheckCircle2 className={`w-3 h-3 ${isActive ? 'text-amber-200' : 'text-green-500'}`} />
+                            ) : (
+                              <div className={`w-2 h-2 rounded-full ${isActive ? 'bg-amber-400' : 'bg-gray-200'}`} />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                 </div>
+               ))}
+             </div>
+
+             <div className="p-4 border-t border-gray-100 bg-gray-50 flex flex-col gap-2">
+                <Button 
+                    onClick={handleExportPDF} 
+                    disabled={isExporting}
+                    isLoading={isExporting}
+                    className="w-full text-xs h-9 bg-gray-900"
+                >
+                    <Download className="w-3 h-3" /> Export PDF
+                </Button>
+                <Button 
+                    variant="outline"
+                    onClick={() => setStep(1)} 
+                    className="w-full text-xs h-9"
+                >
+                    Back to Blueprint
+                </Button>
+             </div>
+          </div>
+
+          {/* MAIN CONTENT AREA */}
+          <div className="flex-1 flex flex-col gap-4 h-full">
+             
+             {/* Toolbar / Actions */}
+             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                   <span className="bg-amber-100 text-amber-800 px-2 py-1 rounded text-xs font-bold uppercase">
+                      Ch. {activeChapter.chapter_number}
+                   </span>
+                   <span className="text-gray-400 text-sm">/</span>
+                   <span className="font-bold text-gray-900 text-sm font-serif">{activeRecipe.title}</span>
+                </div>
+
+                <div className="flex gap-2">
+                  {!isCompleted && !isGeneratingRecipe && (
+                    <Button 
+                      onClick={() => handleGenerateRecipe(activeChapterIndex, activeRecipeIndex)}
+                      className="bg-amber-600 hover:bg-amber-700 h-9 text-xs"
+                    >
+                      <Sparkles className="w-3 h-3" /> Cook Up Recipe
+                    </Button>
+                  )}
+                  
+                  {isGeneratingRecipe && (
+                    <div className="flex items-center gap-2 text-amber-600 text-sm font-bold bg-amber-50 px-4 py-2 rounded-lg animate-pulse">
+                       <RefreshCw className="w-4 h-4 animate-spin" />
+                       Developing Recipe...
+                    </div>
+                  )}
+
+                  {isCompleted && !isGeneratingRecipe && (
+                    <>
+                      <Button 
+                        variant="secondary"
+                        onClick={() => handleGenerateRecipe(activeChapterIndex, activeRecipeIndex)}
+                        className="h-9 text-xs"
+                      >
+                        <RefreshCw className="w-3 h-3" /> Regenerate
+                      </Button>
+                      <Button 
+                        onClick={handleApproveAndNext}
+                        className="bg-green-600 hover:bg-green-700 h-9 text-xs"
+                      >
+                        Approve & Next <ChevronRight className="w-3 h-3" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+             </div>
+
+             {/* Recipe Viewport */}
+             <div className="flex-1 overflow-y-auto bg-gray-100/50 rounded-xl p-8 border border-gray-200 flex justify-center">
+                 {activeRecipe ? (
+                    <div className={!isCompleted && !isGeneratingRecipe ? "opacity-50 grayscale blur-[1px] transition-all" : "transition-all"}>
+                        <RecipeRenderer 
+                          key={`${activeChapterIndex}-${activeRecipeIndex}`} 
+                          recipe={activeRecipe} 
+                          isGenerating={isGeneratingRecipe}
+                        />
+                    </div>
+                 ) : (
+                    <div className="flex items-center justify-center text-gray-400">Select a recipe</div>
+                 )}
+                 
+                 {/* Empty State Overlay */}
+                 {!isCompleted && !isGeneratingRecipe && (
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
+                       <div className="bg-white p-6 rounded-2xl shadow-xl border border-amber-100 flex flex-col items-center max-w-sm">
+                          <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center mb-4">
+                             <Lock className="w-6 h-6 text-amber-600" />
+                          </div>
+                          <h4 className="font-bold text-gray-900 mb-2">Recipe Concept Locked</h4>
+                          <p className="text-sm text-gray-500 mb-6">Generate the full ingredients list and instructions to unlock this page.</p>
+                          <Button 
+                            onClick={() => handleGenerateRecipe(activeChapterIndex, activeRecipeIndex)}
+                            className="bg-amber-600 hover:bg-amber-700 w-full"
+                          >
+                            <Sparkles className="w-4 h-4" /> Start Cooking
+                          </Button>
+                       </div>
+                    </div>
+                 )}
+             </div>
+
+          </div>
+      </div>
+    );
+  };
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-full mx-auto px-6 h-full">
       {step < 4 && (
-        <div className="mb-12">
-            <div className="flex justify-between items-center relative">
-                <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 -z-10" />
+        <div className="max-w-6xl mx-auto mb-12">
+            <div className="flex justify-between items-center relative max-w-3xl mx-auto">
+                <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-100 -z-10" />
                 {STEPS.map((s) => {
                     const isActive = step === s.id;
                     const isCompleted = step > s.id;
                     return (
-                        <div key={s.id} className="flex flex-col items-center bg-transparent">
+                        <div key={s.id} className="flex flex-col items-center bg-transparent group cursor-default">
                             <div 
-                                className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
-                                    isActive ? 'bg-amber-600 border-amber-600 text-white scale-110' : 
+                                className={`w-12 h-12 rounded-2xl flex items-center justify-center border-2 transition-all duration-500 shadow-sm ${
+                                    isActive ? 'bg-amber-600 border-amber-600 text-white scale-110 shadow-amber-200' : 
                                     isCompleted ? 'bg-emerald-500 border-emerald-500 text-white' : 
-                                    'bg-white border-gray-300 text-gray-400'
+                                    'bg-white border-gray-200 text-gray-400'
                                 }`}
                             >
                                 {isCompleted ? <CheckCircle2 className="w-6 h-6" /> : <s.icon className="w-5 h-5" />}
                             </div>
-                            <span className={`mt-2 text-sm font-medium ${isActive ? 'text-gray-900' : 'text-gray-500'}`}>
+                            <span className={`mt-3 text-xs font-bold uppercase tracking-wider transition-colors ${isActive ? 'text-amber-900' : 'text-gray-400'}`}>
                                 {s.title}
                             </span>
                         </div>
@@ -341,7 +543,7 @@ export const CookbookGenerator: React.FC = () => {
         </div>
       )}
 
-      <div className="min-h-[500px]">
+      <div className={step === 4 ? "h-full" : "min-h-[600px] mb-20 max-w-6xl mx-auto"}>
         {step === 1 && renderStep1()}
         {step === 2 && renderStep2()}
         {step === 3 && renderStep3()}
