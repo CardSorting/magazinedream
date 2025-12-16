@@ -8,6 +8,7 @@ import { EducationGenerator } from './components/EducationGenerator';
 import { CalendarGenerator } from './components/CalendarGenerator';
 import { ColoringBookGenerator } from './components/ColoringBookGenerator';
 import { TarotDeckGenerator } from './components/TarotDeckGenerator';
+import { PokerCardGenerator } from './components/PokerCardGenerator';
 import { AppMode } from './types';
 import { 
   BookOpen, 
@@ -20,7 +21,8 @@ import {
   Layout,
   Calendar,
   Brush,
-  Moon
+  Moon,
+  Spade
 } from 'lucide-react';
 
 export default function App() {
@@ -39,7 +41,7 @@ export default function App() {
     description: string; 
     icon: any; 
     onClick: () => void; 
-    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose' | 'teal'; 
+    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose' | 'teal' | 'red'; 
   }) => {
     // Map abstract theme to Tailwind classes
     const themes = {
@@ -52,6 +54,7 @@ export default function App() {
       gray:    { border: 'hover:border-gray-500',    bg: 'bg-gray-100',    text: 'text-gray-700',    bar: 'bg-gray-500' },
       rose:    { border: 'hover:border-rose-500',    bg: 'bg-rose-100',    text: 'text-rose-700',    bar: 'bg-rose-500' },
       teal:    { border: 'hover:border-teal-500',    bg: 'bg-teal-100',    text: 'text-teal-700',    bar: 'bg-teal-500' },
+      red:     { border: 'hover:border-red-500',     bg: 'bg-red-100',     text: 'text-red-700',     bar: 'bg-red-500' },
     };
     
     const theme = themes[colorTheme];
@@ -160,6 +163,13 @@ export default function App() {
               onClick={() => setMode(AppMode.TAROT_GENERATOR)}
               colorTheme="purple"
             />
+            <StudioCard 
+              title="Poker Card Generator"
+              description="Design custom playing card decks with unique themes, bespoke royals, and futuristic or classic styles."
+              icon={Spade}
+              onClick={() => setMode(AppMode.POKER_GENERATOR)}
+              colorTheme="red"
+            />
         </div>
       </div>
       
@@ -204,6 +214,7 @@ export default function App() {
                   { id: AppMode.CALENDAR_GENERATOR, label: 'Calendar', icon: Calendar },
                   { id: AppMode.COLORING_BOOK_GENERATOR, label: 'Coloring', icon: Brush },
                   { id: AppMode.TAROT_GENERATOR, label: 'Tarot', icon: Moon },
+                  { id: AppMode.POKER_GENERATOR, label: 'Poker', icon: Spade },
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -240,6 +251,7 @@ export default function App() {
           {mode === AppMode.CALENDAR_GENERATOR && <CalendarGenerator />}
           {mode === AppMode.COLORING_BOOK_GENERATOR && <ColoringBookGenerator />}
           {mode === AppMode.TAROT_GENERATOR && <TarotDeckGenerator />}
+          {mode === AppMode.POKER_GENERATOR && <PokerCardGenerator />}
         </div>
       </main>
 

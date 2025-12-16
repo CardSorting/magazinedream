@@ -1,4 +1,5 @@
 
+
 export enum AppMode {
   HOME = 'HOME',
   COMIC_GENERATOR = 'COMIC_GENERATOR',
@@ -9,6 +10,7 @@ export enum AppMode {
   CALENDAR_GENERATOR = 'CALENDAR_GENERATOR',
   COLORING_BOOK_GENERATOR = 'COLORING_BOOK_GENERATOR',
   TAROT_GENERATOR = 'TAROT_GENERATOR',
+  POKER_GENERATOR = 'POKER_GENERATOR',
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
@@ -441,6 +443,34 @@ export interface TarotDeckArtifact extends BaseArtifact<TarotDeckMetadata> {
 }
 
 export type TarotState = GeneratorState<TarotDeckArtifact, TarotStyleId>;
+
+// ==========================================
+// DOMAIN: POKER DECK
+// ==========================================
+
+export type PokerStyleId = 'classic_bicycle' | 'cyber_neon' | 'fantasy_rpg' | 'vintage_western';
+
+export interface PokerCard {
+  rank: string; // "A", "K", "Q", "J", "10", etc.
+  suit: string; // "Spades", "Hearts", "Diamonds", "Clubs"
+  name: string; // "Ace of Spades"
+  visual_description: string;
+  theme_elements: string[];
+  visual_prompt: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface PokerDeckMetadata {
+  title: string;
+  theme: string;
+}
+
+export interface PokerDeckArtifact extends BaseArtifact<PokerDeckMetadata> {
+  cards: PokerCard[];
+}
+
+export type PokerState = GeneratorState<PokerDeckArtifact, PokerStyleId>;
 
 // ==========================================
 // DOMAIN: TOOLS
