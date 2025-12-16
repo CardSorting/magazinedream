@@ -162,12 +162,13 @@ export const getLanguageSystemPrompt = (styleId: LanguageStyleId): string => {
   return buildSystemPrompt(
     "Expert Language Pedagogue and Curriculum Designer",
     [
-      "Design a language learning curriculum based on the user's request (Target Language & Topic).",
-      "Structure it into units and lessons with clear pedagogical progression.",
-      "Ensure explanations are suitable for the target audience level."
+      "Review the 'REQUESTED CURRICULUM STRUCTURE'.",
+      "Generate exactly ONE unit per requested topic in the user's list.",
+      "Ensure the lessons follow the specific order requested by the user."
     ],
     style,
-    `- **Clarity**: Explanations must be lucid. 
+    `- **Procedural Generation**: Do not hallucinate extra units. Stick to the list.
+- **Clarity**: Explanations must be lucid. 
 - **Cultural Context**: Include cultural notes where relevant.
 - **Assessment**: Ensure checks for understanding are actionable.`
   );

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LanguageState, LanguageArtifact, LanguageStyleId, LanguageLesson } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
 import { generateMagazinePDF } from '../lib/pdf-service';
@@ -6,10 +6,10 @@ import { useMedia } from '../hooks/use-media';
 import { LANGUAGE_STYLES, LANGUAGE_SCHEMA, getLanguageSystemPrompt, getLanguageStyleById } from '../prompts/language';
 import { Button } from './ui/Button';
 import { LessonRenderer } from './language/LessonRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Languages } from 'lucide-react';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Languages, Plus, Trash2, GripVertical } from 'lucide-react';
 
 const STEPS = [
-  { id: 1, title: 'Scope', icon: FileText, desc: 'Language & Topic' },
+  { id: 1, title: 'Scope', icon: FileText, desc: 'Structure' },
   { id: 2, title: 'Method', icon: Palette, desc: 'Teaching Style' },
   { id: 3, title: 'Context', icon: ImageIcon, desc: 'Visuals' },
   { id: 4, title: 'Curriculum', icon: LayoutTemplate, desc: 'Lessons' },
@@ -27,15 +27,40 @@ export const LanguageGenerator: React.FC = () => {
   });
   const [isExporting, setIsExporting] = useState(false);
   
+  // Local state for the Curriculum Builder (Step 1)
+  const [targetLang, setTargetLang] = useState('');
+  const [lessonPrompts, setLessonPrompts] = useState<string[]>(['']);
+
   const { media, fileInputRef, handleFileChange, removeMedia, triggerUpload } = useMedia(true);
 
   React.useEffect(() => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
 
+  // Sync local builder state to the main transcript string used by the AI
+  useEffect(() => {
+    const formattedTranscript = `TARGET LANGUAGE: ${targetLang}\n\nREQUESTED CURRICULUM STRUCTURE:\n${lessonPrompts.map((p, i) => `Unit ${i + 1}: ${p}`).join('\n')}`;
+    setState(prev => ({ ...prev, transcript: formattedTranscript }));
+  }, [targetLang, lessonPrompts]);
+
+  const handleAddTopic = () => {
+    setLessonPrompts([...lessonPrompts, '']);
+  };
+
+  const handleRemoveTopic = (index: number) => {
+    const newPrompts = lessonPrompts.filter((_, i) => i !== index);
+    setLessonPrompts(newPrompts.length ? newPrompts : ['']);
+  };
+
+  const handleTopicChange = (index: number, value: string) => {
+    const newPrompts = [...lessonPrompts];
+    newPrompts[index] = value;
+    setLessonPrompts(newPrompts);
+  };
+
   const handleGenerate = async () => {
-    if (!state.transcript.trim()) {
-      setState(prev => ({ ...prev, error: "Please enter a language and topic." }));
+    if (!targetLang.trim() || lessonPrompts.every(p => !p.trim())) {
+      setState(prev => ({ ...prev, error: "Please define a language and at least one lesson topic." }));
       return;
     }
     
@@ -50,7 +75,7 @@ export const LanguageGenerator: React.FC = () => {
         state.images, 
         systemPrompt, 
         LANGUAGE_SCHEMA,
-        "LANGUAGE GOAL"
+        "LANGUAGE CURRICULUM REQUEST"
       );
       
       // Initialize state for the first lesson of the first unit
@@ -144,21 +169,68 @@ export const LanguageGenerator: React.FC = () => {
 
   const renderStep1 = () => (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-indigo-100 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-6">
         <div>
-           <h2 className="text-2xl font-serif font-bold text-gray-900">Learning Scope</h2>
-           <p className="text-gray-500 mt-1">What language do you want to teach? What is the specific topic?</p>
+           <h2 className="text-2xl font-serif font-bold text-gray-900">Course Structure</h2>
+           <p className="text-gray-500 mt-1">Define the language and build your curriculum unit by unit.</p>
         </div>
         <Languages className="w-8 h-8 text-indigo-500" />
       </div>
-      <textarea
-        className="w-full h-80 p-6 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none resize-none font-sans text-sm leading-relaxed"
-        placeholder="e.g. Japanese for beginners focusing on ordering food in a restaurant..."
-        value={state.transcript}
-        onChange={(e) => setState(prev => ({ ...prev, transcript: e.target.value }))}
-      />
-      <div className="flex justify-end mt-6">
-         <Button onClick={() => setStep(2)} disabled={!state.transcript.trim()}>
+
+      <div className="space-y-6">
+        {/* Target Language Input */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Target Language</label>
+          <input
+            type="text"
+            className="w-full p-4 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none font-sans text-sm font-medium"
+            placeholder="e.g. Japanese, French for Travelers, Business English..."
+            value={targetLang}
+            onChange={(e) => setTargetLang(e.target.value)}
+          />
+        </div>
+
+        {/* Dynamic Topic List */}
+        <div>
+           <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-3">
+             Procedural Lesson Queue
+           </label>
+           
+           <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+             {lessonPrompts.map((prompt, idx) => (
+               <div key={idx} className="flex gap-2 items-center group">
+                 <div className="w-8 h-8 flex items-center justify-center bg-gray-50 text-gray-400 rounded shrink-0 font-mono text-xs">
+                   {idx + 1}
+                 </div>
+                 <input
+                    type="text"
+                    className="flex-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-sm"
+                    placeholder={`Topic or Goal for Unit ${idx + 1}...`}
+                    value={prompt}
+                    onChange={(e) => handleTopicChange(idx, e.target.value)}
+                 />
+                 <button 
+                   onClick={() => handleRemoveTopic(idx)}
+                   className="p-3 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                   disabled={lessonPrompts.length === 1}
+                 >
+                   <Trash2 className="w-4 h-4" />
+                 </button>
+               </div>
+             ))}
+           </div>
+
+           <button 
+             onClick={handleAddTopic}
+             className="mt-4 flex items-center gap-2 text-indigo-600 text-sm font-bold hover:bg-indigo-50 px-4 py-2 rounded-lg transition-colors"
+           >
+             <Plus className="w-4 h-4" /> Add Next Unit
+           </button>
+        </div>
+      </div>
+
+      <div className="flex justify-end mt-8 pt-6 border-t border-gray-100">
+         <Button onClick={() => setStep(2)} disabled={!targetLang.trim() || !lessonPrompts[0].trim()}>
             Next: Method <ArrowRight className="w-4 h-4" />
          </Button>
       </div>
