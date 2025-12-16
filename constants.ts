@@ -34,7 +34,8 @@ For each page, output the following block:
 
 **Images:**
 - Image reference(s) from {IMAGES}
-- Placement (full-bleed / half / inset / collage)
+- Placement: (full-bleed / half / inset / collage). 
+  *CRITICAL:* Analyze the image aspect ratio. Use panoramic/landscape images for double-page spreads or full-width headers. Use portrait/vertical images for full-page visuals or sidebars. Use square/detail images for insets or grid layouts.
 - Why this image belongs on this page
 
 **Captions:**
@@ -64,4 +65,5 @@ export const MODEL_NAMES = {
   COMPLEX_TASK: 'gemini-3-pro-preview',
   IMAGE_EDITING: 'gemini-2.5-flash-image', // Nano banana
   IMAGE_ANALYSIS: 'gemini-3-pro-preview', // Strong visual understanding
+  IMAGE_GENERATION: 'gemini-2.5-flash-image',
 };

@@ -1,9 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useRef, useMemo } from 'react';
 import { ImageAttachment, MagazineState } from '../types';
 import { generateMagazinePlan } from '../services/gemini';
 import { Button } from './ui/Button';
 import ReactMarkdown from 'react-markdown';
-import { Upload, FileText, Image as ImageIcon, X } from 'lucide-react';
+import { Upload, FileText, Image as ImageIcon, X, ChevronLeft, ChevronRight, LayoutTemplate } from 'lucide-react';
 
 export const MagazineGenerator: React.FC = () => {
   const [state, setState] = React.useState<MagazineState>({
@@ -14,12 +14,12 @@ export const MagazineGenerator: React.FC = () => {
     error: null,
   });
 
+  const [coverIndex, setCoverIndex] = React.useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
     if (fileList && fileList.length > 0) {
-      // Explicitly type files as File[] to satisfy TypeScript
       const files: File[] = Array.from(fileList);
       const newImages: ImageAttachment[] = [];
       let processedCount = 0;
@@ -38,7 +38,6 @@ export const MagazineGenerator: React.FC = () => {
           
           processedCount++;
           
-          // Only update state when all images are processed to ensure batch update
           if (processedCount === files.length) {
             setState((prev) => ({
               ...prev,
@@ -56,6 +55,12 @@ export const MagazineGenerator: React.FC = () => {
       ...prev,
       images: prev.images.filter((_, i) => i !== index),
     }));
+    // Adjust cover index if needed to prevent out of bounds or shift
+    if (coverIndex === index) {
+         setCoverIndex(0); // Reset to first if current cover is deleted
+    } else if (coverIndex > index) {
+         setCoverIndex(prev => prev - 1);
+    }
   };
 
   const handleGenerate = async () => {
@@ -65,6 +70,7 @@ export const MagazineGenerator: React.FC = () => {
     }
     
     setState(prev => ({ ...prev, isGenerating: true, error: null, result: null }));
+    setCoverIndex(0);
 
     try {
       const result = await generateMagazinePlan(state.transcript, state.images);
@@ -76,6 +82,37 @@ export const MagazineGenerator: React.FC = () => {
         error: err instanceof Error ? err.message : "An unexpected error occurred" 
       }));
     }
+  };
+
+  // Extract metadata for the cover
+  const { title, tagline } = useMemo(() => {
+    if (!state.result) return { title: '', tagline: '' };
+    const titleMatch = state.result.match(/# MAGAZINE TITLE:\s*(.*)/);
+    const taglineMatch = state.result.match(/## TAGLINE:\s*(.*)/);
+    return {
+        title: titleMatch ? titleMatch[1].trim() : 'MAGAZINE',
+        tagline: taglineMatch ? taglineMatch[1].trim() : 'Editorial Edition'
+    };
+  }, [state.result]);
+
+  // Clean content for display (remove metadata headers)
+  const displayContent = useMemo(() => {
+    if (!state.result) return '';
+    return state.result
+        .replace(/# MAGAZINE TITLE:.*\n?/, '')
+        .replace(/## TAGLINE:.*\n?/, '')
+        .replace(/\*\*ESTIMATED PAGE COUNT:\*\*.*\n?/, '')
+        .replace(/\*\*OVERALL TONE:\*\*.*\n?/, '');
+  }, [state.result]);
+
+  const nextCover = () => {
+    if (state.images.length === 0) return;
+    setCoverIndex((prev) => (prev + 1) % state.images.length);
+  };
+
+  const prevCover = () => {
+    if (state.images.length === 0) return;
+    setCoverIndex((prev) => (prev - 1 + state.images.length) % state.images.length);
   };
 
   return (
@@ -164,24 +201,95 @@ export const MagazineGenerator: React.FC = () => {
         </div>
 
         {/* Right Column: Output */}
-        <div className="bg-white p-8 rounded-xl shadow-lg border border-magazine-200 min-h-[600px] overflow-hidden flex flex-col">
+        <div className="bg-white p-8 rounded-xl shadow-lg border border-magazine-200 min-h-[800px] overflow-hidden flex flex-col">
            {state.result ? (
-            <div className="prose prose-stone prose-lg max-w-none overflow-y-auto pr-4 custom-scrollbar">
-               <div className="font-serif border-b-2 border-black pb-4 mb-8">
-                  <span className="text-xs font-bold tracking-widest uppercase text-gray-400 block mb-2">Generated Plan</span>
-               </div>
-               <ReactMarkdown 
-                 components={{
-                   h1: ({node, ...props}) => <h1 className="font-serif text-4xl font-bold mb-6 text-gray-900" {...props} />,
-                   h2: ({node, ...props}) => <h2 className="font-serif text-2xl font-semibold mt-8 mb-4 text-gray-800" {...props} />,
-                   h3: ({node, ...props}) => <h3 className="font-sans text-xs font-bold uppercase tracking-widest mt-12 mb-2 text-gray-500 border-t pt-4" {...props} />,
-                   strong: ({node, ...props}) => <strong className="font-semibold text-gray-900" {...props} />,
-                   ul: ({node, ...props}) => <ul className="list-none space-y-2 pl-0 my-4" {...props} />,
-                   li: ({node, ...props}) => <li className="pl-4 border-l-2 border-gray-200" {...props} />,
-                 }}
-               >
-                 {state.result}
-               </ReactMarkdown>
+            <div className="flex flex-col h-full overflow-hidden">
+                {/* Magazine Cover Preview */}
+                <div className="relative aspect-[3/4] w-full bg-gray-900 rounded-lg shadow-2xl overflow-hidden mb-8 shrink-0 group">
+                    {state.images.length > 0 && state.images[coverIndex] ? (
+                       <img 
+                         src={state.images[coverIndex].previewUrl} 
+                         alt="Cover"
+                         className="w-full h-full object-cover opacity-85 transition-transform duration-700 group-hover:scale-105"
+                       />
+                    ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center">
+                            <span className="text-white/20 font-serif text-4xl">NO IMAGE</span>
+                        </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
+                    
+                    {/* Masthead */}
+                    <div className="absolute top-12 left-0 right-0 text-center px-8">
+                       <h1 className="font-serif text-5xl md:text-6xl font-bold text-white tracking-tight mb-3 uppercase drop-shadow-lg leading-tight">
+                           {title}
+                       </h1>
+                       <p className="font-sans text-white/90 tracking-[0.3em] text-xs md:text-sm font-semibold uppercase border-t border-b border-white/30 py-2 inline-block">
+                           {tagline}
+                       </p>
+                    </div>
+
+                    {/* Footer Info */}
+                    <div className="absolute bottom-6 left-6 right-6 flex justify-between items-end text-white/70 font-mono text-[10px] tracking-widest uppercase">
+                        <div className="flex flex-col gap-1">
+                            <span>Issue 01</span>
+                            <span>Vol. 01</span>
+                        </div>
+                        <div className="flex flex-col items-end gap-1">
+                            <span>{new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
+                            <span>U.S. $15.99</span>
+                        </div>
+                    </div>
+
+                    {/* Image Controls */}
+                    {state.images.length > 1 && (
+                        <>
+                            <button 
+                                onClick={(e) => { e.stopPropagation(); prevCover(); }} 
+                                className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/30 p-2 rounded-full text-white backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 transform hover:scale-110"
+                                title="Previous visual hook"
+                            >
+                                <ChevronLeft className="w-6 h-6" />
+                            </button>
+                            <button 
+                                onClick={(e) => { e.stopPropagation(); nextCover(); }} 
+                                className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/30 p-2 rounded-full text-white backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 transform hover:scale-110"
+                                title="Next visual hook"
+                            >
+                                <ChevronRight className="w-6 h-6" />
+                            </button>
+                            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-1.5">
+                                {state.images.map((_, idx) => (
+                                    <div 
+                                        key={idx} 
+                                        className={`w-1.5 h-1.5 rounded-full shadow-sm transition-all ${idx === coverIndex ? 'bg-white scale-125' : 'bg-white/40'}`} 
+                                    />
+                                ))}
+                            </div>
+                        </>
+                    )}
+                </div>
+
+                {/* Editorial Plan Content */}
+                <div className="prose prose-stone prose-lg max-w-none overflow-y-auto pr-2 custom-scrollbar flex-1">
+                   <div className="font-serif border-b-2 border-black pb-4 mb-6 sticky top-0 bg-white/95 backdrop-blur-sm z-10 pt-2">
+                      <span className="text-xs font-bold tracking-widest uppercase text-gray-400 block mb-1">In This Issue</span>
+                      <h3 className="text-lg font-bold text-gray-900 m-0">Table of Contents & Layout Plan</h3>
+                   </div>
+                   <ReactMarkdown 
+                     components={{
+                       h1: ({node, ...props}) => <h1 className="font-serif text-3xl font-bold mb-4 text-gray-900 mt-8" {...props} />,
+                       h2: ({node, ...props}) => <h2 className="font-serif text-xl font-semibold mt-6 mb-3 text-gray-800" {...props} />,
+                       h3: ({node, ...props}) => <h3 className="font-sans text-xs font-bold uppercase tracking-widest mt-10 mb-2 text-gray-500 border-t pt-4" {...props} />,
+                       strong: ({node, ...props}) => <strong className="font-semibold text-gray-900" {...props} />,
+                       ul: ({node, ...props}) => <ul className="list-none space-y-2 pl-0 my-4" {...props} />,
+                       li: ({node, ...props}) => <li className="pl-4 border-l-2 border-gray-200 text-gray-700" {...props} />,
+                       p: ({node, ...props}) => <p className="leading-relaxed text-gray-600 mb-4" {...props} />,
+                     }}
+                   >
+                     {displayContent}
+                   </ReactMarkdown>
+                </div>
             </div>
            ) : (
              <div className="flex-1 flex flex-col items-center justify-center text-gray-400 space-y-4">
@@ -193,7 +301,7 @@ export const MagazineGenerator: React.FC = () => {
                ) : (
                  <>
                   <div className="w-16 h-16 bg-magazine-100 rounded-full flex items-center justify-center mb-4">
-                    <FileText className="w-8 h-8 text-magazine-300" />
+                    <LayoutTemplate className="w-8 h-8 text-magazine-300" />
                   </div>
                   <p className="font-serif text-lg">Your editorial plan will appear here.</p>
                  </>

@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { MagazineGenerator } from './components/MagazineGenerator';
 import { ImageEditor } from './components/ImageEditor';
 import { ImageAnalyzer } from './components/ImageAnalyzer';
+import { ImageGenerator } from './components/ImageGenerator';
 import { AppMode } from './types';
-import { BookOpen, Wand2, ScanEye } from 'lucide-react';
+import { BookOpen, Wand2, ScanEye, Paintbrush } from 'lucide-react';
 
 export default function App() {
   const [mode, setMode] = useState<AppMode>(AppMode.GENERATOR);
@@ -52,6 +53,19 @@ export default function App() {
               </span>
             </button>
             <button
+              onClick={() => setMode(AppMode.CREATOR)}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
+                mode === AppMode.CREATOR 
+                  ? 'bg-white text-emerald-900 shadow-sm' 
+                  : 'text-gray-500 hover:text-gray-900'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Paintbrush className="w-4 h-4" />
+                Create
+              </span>
+            </button>
+            <button
               onClick={() => setMode(AppMode.ANALYZER)}
               className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
                 mode === AppMode.ANALYZER 
@@ -91,6 +105,18 @@ export default function App() {
               </p>
             </div>
             <ImageEditor />
+          </div>
+        )}
+
+        {mode === AppMode.CREATOR && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+             <div className="mb-10 text-center max-w-2xl mx-auto">
+              <h2 className="font-serif text-4xl font-bold mb-4 text-emerald-900">Make it from scratch.</h2>
+              <p className="text-gray-600 text-lg">
+                Generate custom assets, illustrations, or filler visuals for your publication using purely textual descriptions.
+              </p>
+            </div>
+            <ImageGenerator />
           </div>
         )}
 
