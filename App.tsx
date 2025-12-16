@@ -12,6 +12,7 @@ import { PokerCardGenerator } from './components/PokerCardGenerator';
 import { StickerBookGenerator } from './components/StickerBookGenerator';
 import { PlannerGenerator } from './components/PlannerGenerator';
 import { ManhwaGenerator } from './components/ManhwaGenerator';
+import { MangaGenerator } from './components/MangaGenerator';
 import { AppMode } from './types';
 import { 
   BookOpen, 
@@ -50,7 +51,7 @@ export default function App() {
     description: string; 
     icon: any; 
     onClick: () => void; 
-    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose' | 'teal' | 'red' | 'pink' | 'slate' | 'cyan'; 
+    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose' | 'teal' | 'red' | 'pink' | 'slate' | 'cyan' | 'zinc'; 
   }) => {
     // Map abstract theme to Tailwind classes
     const themes = {
@@ -67,6 +68,7 @@ export default function App() {
       pink:    { border: 'hover:border-pink-500',    bg: 'bg-pink-100',    text: 'text-pink-700',    bar: 'bg-pink-500' },
       slate:   { border: 'hover:border-slate-500',   bg: 'bg-slate-100',   text: 'text-slate-700',   bar: 'bg-slate-500' },
       cyan:    { border: 'hover:border-cyan-500',    bg: 'bg-cyan-100',    text: 'text-cyan-700',    bar: 'bg-cyan-500' },
+      zinc:    { border: 'hover:border-zinc-500',    bg: 'bg-zinc-100',    text: 'text-zinc-700',    bar: 'bg-zinc-500' },
     };
     
     const theme = themes[colorTheme] || themes.gray;
@@ -122,13 +124,20 @@ export default function App() {
               <h2 className="text-sm font-bold uppercase tracking-widest text-gray-500">Narrative & Comics</h2>
               <div className="h-px bg-gray-200 flex-1" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <StudioCard 
                 title="Comic Maker"
                 description="Sequential art generator with auto-paneling, dynamic framing, and character consistency."
                 icon={BookOpen}
                 onClick={() => setMode(AppMode.COMIC_GENERATOR)}
                 colorTheme="yellow"
+              />
+              <StudioCard 
+                title="Manga Studio"
+                description="Specialized black & white manga creation. Features Shonen, Shojo, and Seinen styles."
+                icon={PenTool}
+                onClick={() => setMode(AppMode.MANGA_GENERATOR)}
+                colorTheme="zinc"
               />
               <StudioCard 
                 title="Manhwa Studio"
@@ -285,6 +294,7 @@ export default function App() {
               <div className="flex gap-1 p-1 bg-gray-100/50 rounded-xl">
                 {[
                   { id: AppMode.COMIC_GENERATOR, label: 'Comic', icon: BookOpen },
+                  { id: AppMode.MANGA_GENERATOR, label: 'Manga', icon: PenTool },
                   { id: AppMode.MANHWA_GENERATOR, label: 'Manhwa', icon: Smartphone },
                   { id: AppMode.MAGAZINE_GENERATOR, label: 'Magazine', icon: Newspaper },
                   { id: AppMode.STORYBOOK_GENERATOR, label: 'Kids', icon: BookHeart },
@@ -336,6 +346,7 @@ export default function App() {
           {mode === AppMode.STICKER_GENERATOR && <StickerBookGenerator />}
           {mode === AppMode.PLANNER_GENERATOR && <PlannerGenerator />}
           {mode === AppMode.MANHWA_GENERATOR && <ManhwaGenerator />}
+          {mode === AppMode.MANGA_GENERATOR && <MangaGenerator />}
         </div>
       </main>
 

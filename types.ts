@@ -13,6 +13,7 @@ export enum AppMode {
   STICKER_GENERATOR = 'STICKER_GENERATOR',
   PLANNER_GENERATOR = 'PLANNER_GENERATOR',
   MANHWA_GENERATOR = 'MANHWA_GENERATOR',
+  MANGA_GENERATOR = 'MANGA_GENERATOR',
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
@@ -105,6 +106,34 @@ export interface ComicArtifact extends BaseArtifact<ComicMetadata> {
 }
 
 export type ComicState = GeneratorState<ComicArtifact, ComicStyleId>;
+
+// ==========================================
+// DOMAIN: MANGA
+// ==========================================
+
+export type MangaStyleId = 'shonen_jump' | 'shojo_sparkle' | 'seinen_gritty' | 'yonkoma_gag';
+
+// Reusing ComicPanel structure as it fits, but wrapped in Manga context
+export interface MangaPage {
+  page_number: number;
+  type: 'story' | 'splash' | 'yonkoma';
+  panels: ComicPanel[];
+  visual_prompt: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface MangaMetadata {
+  title: string;
+  demographic: 'Shonen' | 'Shojo' | 'Seinen' | 'Josei';
+  theme: string;
+}
+
+export interface MangaArtifact extends BaseArtifact<MangaMetadata> {
+  pages: MangaPage[];
+}
+
+export type MangaState = GeneratorState<MangaArtifact, MangaStyleId>;
 
 // ==========================================
 // DOMAIN: MANHWA / WEBTOON
