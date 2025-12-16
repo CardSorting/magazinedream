@@ -2,14 +2,20 @@ export enum AppMode {
   HOME = 'HOME',
   COMIC_GENERATOR = 'COMIC_GENERATOR',
   MAGAZINE_GENERATOR = 'MAGAZINE_GENERATOR',
+  STORYBOOK_GENERATOR = 'STORYBOOK_GENERATOR',
+  COOKBOOK_GENERATOR = 'COOKBOOK_GENERATOR',
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
 }
 
-// --- SHARED DOMAIN TYPES ---
+// ==========================================
+// SHARED CORE TYPES
+// ==========================================
 
 export type StyleId = string;
+export type UrlString = string;
+export type Base64String = string;
 
 export interface PublicationStyle {
   id: StyleId;
@@ -22,12 +28,31 @@ export interface PublicationStyle {
 
 export interface ImageAttachment {
   file: File;
-  previewUrl: string;
-  base64: string;
+  previewUrl: UrlString;
+  base64: Base64String;
   mimeType: string;
 }
 
-// --- COMIC DOMAIN ---
+/**
+ * Generic State for all Generative Tools
+ * Reduces boilerplate across Comic, Magazine, etc.
+ */
+export interface GeneratorState<TArtifact, TStyleId extends string> {
+  transcript: string;
+  images: ImageAttachment[];
+  selectedStyleId: TStyleId;
+  isGeneratingPlan: boolean;
+  layout: TArtifact | null;
+  error: string | null;
+}
+
+export interface BaseArtifact<TMeta> {
+  metadata: TMeta;
+}
+
+// ==========================================
+// DOMAIN: COMIC
+// ==========================================
 
 export type ComicStyleId = 'manga' | 'western_hero' | 'noir' | 'sunday_strip';
 
@@ -40,7 +65,7 @@ export interface ComicPanel {
   dialogue?: string;
   caption?: string;
   emotional_beat: string;
-  generatedImageUrl?: string;
+  generatedImageUrl?: UrlString;
   isGenerating?: boolean;
 }
 
@@ -62,8 +87,7 @@ export interface ComicMetadata {
   narrative_type: string;
 }
 
-export interface ComicArtifact {
-  metadata: ComicMetadata;
+export interface ComicArtifact extends BaseArtifact<ComicMetadata> {
   visual_style: {
     art_style: string;
     style_locked: boolean;
@@ -71,16 +95,11 @@ export interface ComicArtifact {
   pages: ComicPage[];
 }
 
-export interface ComicState {
-  transcript: string;
-  images: ImageAttachment[];
-  selectedStyleId: ComicStyleId;
-  isGeneratingPlan: boolean;
-  layout: ComicArtifact | null;
-  error: string | null;
-}
+export type ComicState = GeneratorState<ComicArtifact, ComicStyleId>;
 
-// --- MAGAZINE DOMAIN ---
+// ==========================================
+// DOMAIN: MAGAZINE
+// ==========================================
 
 export type MagazineStyleId = 'modernist' | 'classic' | 'avant_garde' | 'tech_brief';
 
@@ -96,7 +115,7 @@ export interface MagazinePage {
   }>;
   captions?: string[];
   pull_quotes?: string[];
-  generatedImageUrl?: string;
+  generatedImageUrl?: UrlString;
   isGeneratingImage?: boolean;
 }
 
@@ -105,21 +124,110 @@ export interface MagazineMetadata {
   tagline: string;
 }
 
-export interface MagazineArtifact {
-  metadata: MagazineMetadata;
+export interface MagazineArtifact extends BaseArtifact<MagazineMetadata> {
   pages: MagazinePage[];
 }
 
-export interface MagazineState {
-  transcript: string;
-  images: ImageAttachment[];
-  selectedStyleId: MagazineStyleId;
-  isGeneratingPlan: boolean;
-  layout: MagazineArtifact | null;
-  error: string | null;
+export type MagazineState = GeneratorState<MagazineArtifact, MagazineStyleId>;
+
+// ==========================================
+// DOMAIN: STORYBOOK
+// ==========================================
+
+export type StorybookStyleId = 'watercolor' | 'paper_cutout' | 'flat_vector' | 'pencil_sketch';
+
+export interface StorybookPage {
+  page_number: number;
+  page_purpose: string;
+  text: string;
+  illustration_description: string;
+  emotional_beat: string;
+  read_aloud_notes?: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
 }
 
-// --- TOOL STATES ---
+export interface StorybookMetadata {
+  title: string;
+  age_range: string;
+  theme: string;
+}
+
+export interface StorybookArtifact extends BaseArtifact<StorybookMetadata> {
+  storybook_style: {
+    illustration_style: string;
+    color_mood: string;
+  };
+  pages: StorybookPage[];
+}
+
+export type StorybookState = GeneratorState<StorybookArtifact, StorybookStyleId>;
+
+// ==========================================
+// DOMAIN: COOKBOOK
+// ==========================================
+
+export type CookbookStyleId = 'rustic_homey' | 'minimalist_refined' | 'editorial_studio' | 'playful_modern';
+
+export interface CookbookIngredient {
+  item: string;
+  quantity?: number;
+  unit?: string;
+  prep?: string;
+  optional?: boolean;
+}
+
+export interface CookbookStep {
+  step_number: number;
+  instruction: string;
+  timer_minutes?: number;
+  warning?: string;
+}
+
+export interface CookbookRecipe {
+  recipe_id: string;
+  title: string;
+  one_line_hook: string;
+  headnote_story?: string;
+  yield: { quantity: number; unit: string };
+  time: { prep_minutes: number; cook_minutes: number; total_minutes: number };
+  difficulty: string;
+  ingredients: CookbookIngredient[];
+  steps: CookbookStep[];
+  image_plan?: Array<{ image_reference: string; placement: string; caption?: string }>;
+  chef_notes?: {
+    success_tips: string[];
+    common_mistakes: string[];
+    substitutions?: string[];
+    variations?: string[];
+    make_ahead_and_storage?: string;
+  };
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface CookbookChapter {
+  chapter_number: number;
+  title: string;
+  chapter_purpose: string;
+  recipes: CookbookRecipe[];
+}
+
+export interface CookbookMetadata {
+  title: string;
+  tagline: string;
+  cuisine_focus: string;
+}
+
+export interface CookbookArtifact extends BaseArtifact<CookbookMetadata> {
+  chapters: CookbookChapter[];
+}
+
+export type CookbookState = GeneratorState<CookbookArtifact, CookbookStyleId>;
+
+// ==========================================
+// DOMAIN: TOOLS
+// ==========================================
 
 export interface EditorState {
   sourceImage: ImageAttachment | null;

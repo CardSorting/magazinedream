@@ -1,5 +1,6 @@
 import { Type } from "@google/genai";
 import { PublicationStyle, ComicStyleId } from "../types";
+import { buildSystemPrompt } from "./base";
 
 // --- STYLES ---
 
@@ -9,11 +10,7 @@ export const COMIC_STYLES: Record<ComicStyleId, PublicationStyle> = {
     name: 'Shonen Manga',
     description: 'Black and white, high energy, dynamic speed lines, expressive faces.',
     visualPreviewColor: 'bg-neutral-900',
-    systemInstruction: `
-      ROLE: Manga Editor.
-      VISUAL STYLE: Black and white ink, screentones, dynamic angles, emotional intensity.
-      LAYOUT: Read right-to-left flow simulated in panel ordering, vertical emphasis.
-    `,
+    systemInstruction: `VISUAL STYLE: Black and white ink, screentones, dynamic angles, emotional intensity.\nLAYOUT: Read right-to-left flow simulated in panel ordering, vertical emphasis.`,
     imagePromptModifier: "Style: Manga, black and white ink illustration, screentones, sharp lineart, high contrast, dramatic camera angles, anime aesthetic."
   },
   western_hero: {
@@ -21,11 +18,7 @@ export const COMIC_STYLES: Record<ComicStyleId, PublicationStyle> = {
     name: 'Modern Hero',
     description: 'Full color, muscular anatomy, cinematic lighting, bold outlines.',
     visualPreviewColor: 'bg-blue-600',
-    systemInstruction: `
-      ROLE: Superhero Comic Editor.
-      VISUAL STYLE: Vibrant colors, dynamic action, muscular figures, cinematic "widescreen" panels.
-      LAYOUT: Standard western grid, clean gutters.
-    `,
+    systemInstruction: `VISUAL STYLE: Vibrant colors, dynamic action, muscular figures, cinematic "widescreen" panels.\nLAYOUT: Standard western grid, clean gutters.`,
     imagePromptModifier: "Style: Modern American superhero comic, vibrant digital coloring, cel shading, dynamic action pose, detailed backgrounds, bold ink lines."
   },
   noir: {
@@ -33,11 +26,7 @@ export const COMIC_STYLES: Record<ComicStyleId, PublicationStyle> = {
     name: 'Neo Noir',
     description: 'High contrast, shadows, muted palette, gritty atmosphere.',
     visualPreviewColor: 'bg-stone-700',
-    systemInstruction: `
-      ROLE: Noir Graphic Novel Editor.
-      VISUAL STYLE: Chiaroscuro lighting, heavy shadows, muted/sepia tones, gritty texture.
-      LAYOUT: Cinematic, sparse, focus on atmosphere.
-    `,
+    systemInstruction: `VISUAL STYLE: Chiaroscuro lighting, heavy shadows, muted/sepia tones, gritty texture.\nLAYOUT: Cinematic, sparse, focus on atmosphere.`,
     imagePromptModifier: "Style: Noir graphic novel, high contrast chiaroscuro lighting, Frank Miller aesthetic, heavy shadows, gritty texture, muted color palette, cinematic."
   },
   sunday_strip: {
@@ -45,11 +34,7 @@ export const COMIC_STYLES: Record<ComicStyleId, PublicationStyle> = {
     name: 'Sunday Strip',
     description: 'Playful, flat colors, simple shapes, clear readability.',
     visualPreviewColor: 'bg-yellow-400',
-    systemInstruction: `
-      ROLE: Newspaper Comic Strip Editor.
-      VISUAL STYLE: Flat colors, clear outlines, simple character designs, bright lighting.
-      LAYOUT: Horizontal strips, steady rhythm.
-    `,
+    systemInstruction: `VISUAL STYLE: Flat colors, clear outlines, simple character designs, bright lighting.\nLAYOUT: Horizontal strips, steady rhythm.`,
     imagePromptModifier: "Style: Classic Sunday newspaper comic strip, flat colors, clear black outlines, simple charming character design, bright and cheerful."
   }
 };
@@ -141,38 +126,21 @@ export const COMIC_SCHEMA = {
   required: ["metadata", "visual_style", "narrative", "pages"]
 };
 
-// --- SYSTEM PROMPT FACTORY ---
-
-const BASE_INSTRUCTIONS = `
-ROLE
-You are an AI Comic Book Editor & Layout Artist.
-
-TASK
-1. Analyze the provided transcript/story.
-2. Adapt it into a sequential art script (Comic Artifact).
-3. Break the story down into pages, and pages into panels.
-4. Return a raw JSON object matching the AIComicArtifact schema.
-
-REQUIREMENTS
-- **Visual Continuity**: Define a cohesive visual style in the metadata.
-- **Pacing**: Use panel count to control rhythm (fewer panels = slow/big moments, more panels = fast action/dialogue).
-- **Descriptions**: Write highly detailed visual prompts for 'description' fields, focusing on visual elements, not abstract themes.
-`;
+// --- SYSTEM PROMPT ---
 
 export const getComicSystemPrompt = (styleId: ComicStyleId): string => {
   const style = getComicStyleById(styleId);
 
-  return `
-    ${BASE_INSTRUCTIONS}
-
-    SELECTED STYLE: "${style.name}"
-    ${style.systemInstruction}
-
-    IMPORTANT:
-    When writing 'description' for panels, you MUST keep the descriptions physical and visual.
-    Append this style token to descriptions internally to guide your panel breakdown logic: "${style.description}"
-
-    OUTPUT
-    Return ONLY valid JSON matching the schema.
-  `;
+  return buildSystemPrompt(
+    "AI Comic Book Editor & Layout Artist",
+    [
+      "Analyze the provided transcript/story.",
+      "Adapt it into a sequential art script (Comic Artifact).",
+      "Break the story down into pages, and pages into panels."
+    ],
+    style,
+    `- **Visual Continuity**: Define a cohesive visual style.
+- **Pacing**: Use panel count to control rhythm.
+- **Descriptions**: Write highly detailed visual prompts for 'description' fields. Append this style token internally: "${style.description}"`
+  );
 };
