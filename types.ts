@@ -1,5 +1,4 @@
 
-
 export enum AppMode {
   HOME = 'HOME',
   COMIC_GENERATOR = 'COMIC_GENERATOR',
@@ -11,6 +10,9 @@ export enum AppMode {
   COLORING_BOOK_GENERATOR = 'COLORING_BOOK_GENERATOR',
   TAROT_GENERATOR = 'TAROT_GENERATOR',
   POKER_GENERATOR = 'POKER_GENERATOR',
+  STICKER_GENERATOR = 'STICKER_GENERATOR',
+  PLANNER_GENERATOR = 'PLANNER_GENERATOR',
+  MANHWA_GENERATOR = 'MANHWA_GENERATOR',
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
@@ -103,6 +105,43 @@ export interface ComicArtifact extends BaseArtifact<ComicMetadata> {
 }
 
 export type ComicState = GeneratorState<ComicArtifact, ComicStyleId>;
+
+// ==========================================
+// DOMAIN: MANHWA / WEBTOON
+// ==========================================
+
+export type ManhwaStyleId = 'fantasy_leveling' | 'modern_romance' | 'murim_martial' | 'isekai_royal';
+
+export interface ManhwaPanel {
+  panel_number: number;
+  type: 'establishing' | 'action' | 'reaction' | 'dialogue' | 'cliffhanger';
+  description: string;
+  dialogue?: string;
+  sfx?: string; // Sound effects common in manhwa (e.g., "SWISH", "BAM")
+}
+
+export interface ManhwaStrip {
+  strip_number: number; // Represents a vertical segment/scroll
+  title: string; // e.g. "Episode 1 - The Awakening"
+  narrative_beat: string;
+  panels: ManhwaPanel[];
+  visual_prompt: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface ManhwaMetadata {
+  title: string;
+  genre: string;
+  protagonist: string;
+  setting: string;
+}
+
+export interface ManhwaArtifact extends BaseArtifact<ManhwaMetadata> {
+  strips: ManhwaStrip[];
+}
+
+export type ManhwaState = GeneratorState<ManhwaArtifact, ManhwaStyleId>;
 
 // ==========================================
 // DOMAIN: MAGAZINE
@@ -471,6 +510,73 @@ export interface PokerDeckArtifact extends BaseArtifact<PokerDeckMetadata> {
 }
 
 export type PokerState = GeneratorState<PokerDeckArtifact, PokerStyleId>;
+
+// ==========================================
+// DOMAIN: STICKER BOOK
+// ==========================================
+
+export type StickerStyleId = 'kawaii_pastel' | 'vintage_travel' | 'holographic_vaporwave' | 'urban_vinyl';
+
+export interface StickerItem {
+  description: string;
+  complexity: string;
+}
+
+export interface StickerPage {
+  page_number: number;
+  theme_title: string;
+  description: string;
+  stickers_list: StickerItem[];
+  visual_prompt: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface StickerBookMetadata {
+  title: string;
+  target_audience: string;
+  main_theme: string;
+}
+
+export interface StickerBookArtifact extends BaseArtifact<StickerBookMetadata> {
+  pages: StickerPage[];
+}
+
+export type StickerState = GeneratorState<StickerBookArtifact, StickerStyleId>;
+
+// ==========================================
+// DOMAIN: PLANNER
+// ==========================================
+
+export type PlannerStyleId = 'minimalist_grid' | 'floral_botanical' | 'corporate_structure' | 'bullet_journal_doodle';
+
+export interface PlannerSection {
+  title: string;
+  type: 'list' | 'grid' | 'blank' | 'tracker' | 'schedule';
+  description: string;
+}
+
+export interface PlannerPage {
+  page_number: number;
+  type: 'daily' | 'weekly' | 'monthly' | 'tracker' | 'goal_setting';
+  title: string;
+  sections: PlannerSection[];
+  visual_prompt: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface PlannerMetadata {
+  title: string;
+  year: string;
+  focus: string; // Productivity, Wellness, Academic, etc.
+}
+
+export interface PlannerArtifact extends BaseArtifact<PlannerMetadata> {
+  pages: PlannerPage[];
+}
+
+export type PlannerState = GeneratorState<PlannerArtifact, PlannerStyleId>;
 
 // ==========================================
 // DOMAIN: TOOLS

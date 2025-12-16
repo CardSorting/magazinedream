@@ -9,6 +9,9 @@ import { CalendarGenerator } from './components/CalendarGenerator';
 import { ColoringBookGenerator } from './components/ColoringBookGenerator';
 import { TarotDeckGenerator } from './components/TarotDeckGenerator';
 import { PokerCardGenerator } from './components/PokerCardGenerator';
+import { StickerBookGenerator } from './components/StickerBookGenerator';
+import { PlannerGenerator } from './components/PlannerGenerator';
+import { ManhwaGenerator } from './components/ManhwaGenerator';
 import { AppMode } from './types';
 import { 
   BookOpen, 
@@ -22,7 +25,13 @@ import {
   Calendar,
   Brush,
   Moon,
-  Spade
+  Spade,
+  Sticker,
+  ClipboardList,
+  Smartphone,
+  PenTool,
+  Coffee,
+  Gamepad2
 } from 'lucide-react';
 
 export default function App() {
@@ -41,7 +50,7 @@ export default function App() {
     description: string; 
     icon: any; 
     onClick: () => void; 
-    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose' | 'teal' | 'red'; 
+    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose' | 'teal' | 'red' | 'pink' | 'slate' | 'cyan'; 
   }) => {
     // Map abstract theme to Tailwind classes
     const themes = {
@@ -55,9 +64,12 @@ export default function App() {
       rose:    { border: 'hover:border-rose-500',    bg: 'bg-rose-100',    text: 'text-rose-700',    bar: 'bg-rose-500' },
       teal:    { border: 'hover:border-teal-500',    bg: 'bg-teal-100',    text: 'text-teal-700',    bar: 'bg-teal-500' },
       red:     { border: 'hover:border-red-500',     bg: 'bg-red-100',     text: 'text-red-700',     bar: 'bg-red-500' },
+      pink:    { border: 'hover:border-pink-500',    bg: 'bg-pink-100',    text: 'text-pink-700',    bar: 'bg-pink-500' },
+      slate:   { border: 'hover:border-slate-500',   bg: 'bg-slate-100',   text: 'text-slate-700',   bar: 'bg-slate-500' },
+      cyan:    { border: 'hover:border-cyan-500',    bg: 'bg-cyan-100',    text: 'text-cyan-700',    bar: 'bg-cyan-500' },
     };
     
-    const theme = themes[colorTheme];
+    const theme = themes[colorTheme] || themes.gray;
 
     return (
       <div 
@@ -98,79 +110,145 @@ export default function App() {
         </p>
       </div>
 
-      {/* Main Studios Grid */}
-      <div className="w-full max-w-7xl mb-24 relative z-10">
-        <div className="flex items-center gap-4 mb-8">
-            <Layout className="w-4 h-4 text-gray-400" />
-            <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">Publishing Studios</h2>
-            <div className="h-px bg-gray-200 flex-1" />
-        </div>
+      {/* Categories */}
+      <div className="w-full max-w-7xl mb-16 relative z-10 space-y-20">
         
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <StudioCard 
-              title="Comic Maker"
-              description="Sequential art generator with auto-paneling, dynamic framing, and consistent character consistency tools."
-              icon={BookOpen}
-              onClick={() => setMode(AppMode.COMIC_GENERATOR)}
-              colorTheme="yellow"
-            />
-            <StudioCard 
-              title="Magazine Studio"
-              description="High-end editorial layouts featuring curated typography, journalistic voice, and photorealistic imagery."
-              icon={Newspaper}
-              onClick={() => setMode(AppMode.MAGAZINE_GENERATOR)}
-              colorTheme="emerald"
-            />
-            <StudioCard 
-              title="Storybook Creator"
-              description="Heartwarming children's books with gentle visuals, age-appropriate themes, and paper textures."
-              icon={BookHeart}
-              onClick={() => setMode(AppMode.STORYBOOK_GENERATOR)}
-              colorTheme="indigo"
-            />
-            <StudioCard 
-              title="Cookbook Pro"
-              description="Culinary collections complete with structured recipes, chef notes, and professional food photography."
-              icon={ChefHat}
-              onClick={() => setMode(AppMode.COOKBOOK_GENERATOR)}
-              colorTheme="amber"
-            />
-            <StudioCard 
-              title="Academic Producer"
-              description="Comprehensive curriculum designer for any subject (History, STEM, Literature) with structured modules."
-              icon={Library}
-              onClick={() => setMode(AppMode.EDUCATION_GENERATOR)}
-              colorTheme="blue"
-            />
-            <StudioCard 
-              title="Calendar Creator"
-              description="Bespoke 12-month calendar generator with seasonal themes, custom dates, and beautiful artwork."
-              icon={Calendar}
-              onClick={() => setMode(AppMode.CALENDAR_GENERATOR)}
-              colorTheme="rose"
-            />
-            <StudioCard 
-              title="Coloring Book"
-              description="Design therapeutic or educational coloring pages with clean black-and-white line art."
-              icon={Brush}
-              onClick={() => setMode(AppMode.COLORING_BOOK_GENERATOR)}
-              colorTheme="teal"
-            />
-            <StudioCard 
-              title="Tarot Deck Maker"
-              description="Create mystical oracle decks with custom symbolism, rich imagery, and spiritual meanings."
-              icon={Moon}
-              onClick={() => setMode(AppMode.TAROT_GENERATOR)}
-              colorTheme="purple"
-            />
-            <StudioCard 
-              title="Poker Card Generator"
-              description="Design custom playing card decks with unique themes, bespoke royals, and futuristic or classic styles."
-              icon={Spade}
-              onClick={() => setMode(AppMode.POKER_GENERATOR)}
-              colorTheme="red"
-            />
-        </div>
+        {/* SECTION 1: NARRATIVE & COMICS */}
+        <section>
+          <div className="flex items-center gap-4 mb-8">
+              <div className="p-2 bg-indigo-100 rounded-lg">
+                <BookOpen className="w-5 h-5 text-indigo-600" />
+              </div>
+              <h2 className="text-sm font-bold uppercase tracking-widest text-gray-500">Narrative & Comics</h2>
+              <div className="h-px bg-gray-200 flex-1" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <StudioCard 
+                title="Comic Maker"
+                description="Sequential art generator with auto-paneling, dynamic framing, and character consistency."
+                icon={BookOpen}
+                onClick={() => setMode(AppMode.COMIC_GENERATOR)}
+                colorTheme="yellow"
+              />
+              <StudioCard 
+                title="Manhwa Studio"
+                description="Create vertical-scroll webtoons. Features fantasy, romance, and martial arts styles."
+                icon={Smartphone}
+                onClick={() => setMode(AppMode.MANHWA_GENERATOR)}
+                colorTheme="cyan"
+              />
+              <StudioCard 
+                title="Storybook Creator"
+                description="Heartwarming children's books with gentle visuals, themes, and textures."
+                icon={BookHeart}
+                onClick={() => setMode(AppMode.STORYBOOK_GENERATOR)}
+                colorTheme="indigo"
+              />
+          </div>
+        </section>
+
+        {/* SECTION 2: EDITORIAL & EDUCATION */}
+        <section>
+          <div className="flex items-center gap-4 mb-8">
+              <div className="p-2 bg-emerald-100 rounded-lg">
+                <Newspaper className="w-5 h-5 text-emerald-600" />
+              </div>
+              <h2 className="text-sm font-bold uppercase tracking-widest text-gray-500">Editorial & Academic</h2>
+              <div className="h-px bg-gray-200 flex-1" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <StudioCard 
+                title="Magazine Studio"
+                description="High-end editorial layouts featuring curated typography and photorealistic imagery."
+                icon={Newspaper}
+                onClick={() => setMode(AppMode.MAGAZINE_GENERATOR)}
+                colorTheme="emerald"
+              />
+              <StudioCard 
+                title="Academic Producer"
+                description="Comprehensive curriculum designer for any subject with structured modules."
+                icon={Library}
+                onClick={() => setMode(AppMode.EDUCATION_GENERATOR)}
+                colorTheme="blue"
+              />
+          </div>
+        </section>
+
+        {/* SECTION 3: LIFESTYLE & PLANNING */}
+        <section>
+          <div className="flex items-center gap-4 mb-8">
+              <div className="p-2 bg-rose-100 rounded-lg">
+                <Coffee className="w-5 h-5 text-rose-600" />
+              </div>
+              <h2 className="text-sm font-bold uppercase tracking-widest text-gray-500">Lifestyle & Productivity</h2>
+              <div className="h-px bg-gray-200 flex-1" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <StudioCard 
+                title="Calendar Creator"
+                description="Bespoke 12-month calendar generator with seasonal themes."
+                icon={Calendar}
+                onClick={() => setMode(AppMode.CALENDAR_GENERATOR)}
+                colorTheme="rose"
+              />
+              <StudioCard 
+                title="Planner Creator"
+                description="Design productivity tools, trackers, and journals."
+                icon={ClipboardList}
+                onClick={() => setMode(AppMode.PLANNER_GENERATOR)}
+                colorTheme="slate"
+              />
+              <StudioCard 
+                title="Cookbook Pro"
+                description="Culinary collections with structured recipes and food photography."
+                icon={ChefHat}
+                onClick={() => setMode(AppMode.COOKBOOK_GENERATOR)}
+                colorTheme="amber"
+              />
+              <StudioCard 
+                title="Sticker Studio"
+                description="Create die-cut sticker sheets with cohesive themes."
+                icon={Sticker}
+                onClick={() => setMode(AppMode.STICKER_GENERATOR)}
+                colorTheme="pink"
+              />
+          </div>
+        </section>
+
+        {/* SECTION 4: ART & GAMES */}
+        <section>
+          <div className="flex items-center gap-4 mb-8">
+              <div className="p-2 bg-purple-100 rounded-lg">
+                <Gamepad2 className="w-5 h-5 text-purple-600" />
+              </div>
+              <h2 className="text-sm font-bold uppercase tracking-widest text-gray-500">Art & Games</h2>
+              <div className="h-px bg-gray-200 flex-1" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <StudioCard 
+                title="Coloring Book"
+                description="Therapeutic or educational coloring pages with clean line art."
+                icon={Brush}
+                onClick={() => setMode(AppMode.COLORING_BOOK_GENERATOR)}
+                colorTheme="teal"
+              />
+              <StudioCard 
+                title="Tarot Deck Maker"
+                description="Create mystical oracle decks with custom symbolism."
+                icon={Moon}
+                onClick={() => setMode(AppMode.TAROT_GENERATOR)}
+                colorTheme="purple"
+              />
+              <StudioCard 
+                title="Poker Card Generator"
+                description="Design custom playing card decks with unique themes."
+                icon={Spade}
+                onClick={() => setMode(AppMode.POKER_GENERATOR)}
+                colorTheme="red"
+              />
+          </div>
+        </section>
+
       </div>
       
       {/* Background Decor */}
@@ -207,11 +285,14 @@ export default function App() {
               <div className="flex gap-1 p-1 bg-gray-100/50 rounded-xl">
                 {[
                   { id: AppMode.COMIC_GENERATOR, label: 'Comic', icon: BookOpen },
+                  { id: AppMode.MANHWA_GENERATOR, label: 'Manhwa', icon: Smartphone },
                   { id: AppMode.MAGAZINE_GENERATOR, label: 'Magazine', icon: Newspaper },
                   { id: AppMode.STORYBOOK_GENERATOR, label: 'Kids', icon: BookHeart },
                   { id: AppMode.COOKBOOK_GENERATOR, label: 'Cook', icon: ChefHat },
                   { id: AppMode.EDUCATION_GENERATOR, label: 'Academic', icon: Library },
                   { id: AppMode.CALENDAR_GENERATOR, label: 'Calendar', icon: Calendar },
+                  { id: AppMode.PLANNER_GENERATOR, label: 'Planner', icon: ClipboardList },
+                  { id: AppMode.STICKER_GENERATOR, label: 'Sticker', icon: Sticker },
                   { id: AppMode.COLORING_BOOK_GENERATOR, label: 'Coloring', icon: Brush },
                   { id: AppMode.TAROT_GENERATOR, label: 'Tarot', icon: Moon },
                   { id: AppMode.POKER_GENERATOR, label: 'Poker', icon: Spade },
@@ -252,6 +333,9 @@ export default function App() {
           {mode === AppMode.COLORING_BOOK_GENERATOR && <ColoringBookGenerator />}
           {mode === AppMode.TAROT_GENERATOR && <TarotDeckGenerator />}
           {mode === AppMode.POKER_GENERATOR && <PokerCardGenerator />}
+          {mode === AppMode.STICKER_GENERATOR && <StickerBookGenerator />}
+          {mode === AppMode.PLANNER_GENERATOR && <PlannerGenerator />}
+          {mode === AppMode.MANHWA_GENERATOR && <ManhwaGenerator />}
         </div>
       </main>
 
