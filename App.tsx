@@ -4,23 +4,16 @@ import { MagazineGenerator } from './components/MagazineGenerator';
 import { StorybookGenerator } from './components/StorybookGenerator';
 import { CookbookGenerator } from './components/CookbookGenerator';
 import { LanguageGenerator } from './components/LanguageGenerator';
-import { ImageEditor } from './components/ImageEditor';
-import { ImageAnalyzer } from './components/ImageAnalyzer';
-import { ImageGenerator } from './components/ImageGenerator';
 import { AppMode } from './types';
 import { 
   BookOpen, 
   Newspaper, 
-  Wand2, 
-  ScanEye, 
-  Paintbrush, 
   ArrowRight, 
   BookHeart, 
   ChefHat, 
   Languages, 
   Sparkles,
-  Layout,
-  Cpu
+  Layout
 } from 'lucide-react';
 
 export default function App() {
@@ -71,42 +64,6 @@ export default function App() {
           <div className={`flex items-center ${theme.text} font-bold tracking-wide uppercase text-xs mt-auto group-hover:translate-x-2 transition-transform`}>
             Launch Studio <ArrowRight className="w-3.5 h-3.5 ml-2" />
           </div>
-        </div>
-      </div>
-    );
-  };
-
-  const UtilityCard = ({
-    title,
-    description,
-    icon: Icon,
-    onClick,
-    colorTheme
-  }: {
-    title: string;
-    description: string;
-    icon: any;
-    onClick: () => void;
-    colorTheme: 'purple' | 'teal' | 'cyan';
-  }) => {
-    const themes = {
-      purple: { icon: 'text-purple-600', bg: 'bg-purple-50', hover: 'hover:border-purple-200' },
-      teal:   { icon: 'text-teal-600',   bg: 'bg-teal-50',   hover: 'hover:border-teal-200' },
-      cyan:   { icon: 'text-cyan-600',   bg: 'bg-cyan-50',   hover: 'hover:border-cyan-200' },
-    };
-    const theme = themes[colorTheme];
-
-    return (
-      <div 
-        onClick={onClick}
-        className={`group bg-white rounded-xl p-6 border border-gray-200 ${theme.hover} hover:shadow-md transition-all cursor-pointer flex items-start gap-4`}
-      >
-        <div className={`w-12 h-12 shrink-0 ${theme.bg} rounded-xl flex items-center justify-center`}>
-          <Icon className={`w-6 h-6 ${theme.icon}`} />
-        </div>
-        <div>
-          <h3 className="font-bold text-gray-900 mb-1">{title}</h3>
-          <p className="text-xs text-gray-500 leading-relaxed">{description}</p>
         </div>
       </div>
     );
@@ -175,38 +132,6 @@ export default function App() {
             />
         </div>
       </div>
-
-      {/* Utilities Grid */}
-      <div className="w-full max-w-7xl relative z-10">
-        <div className="flex items-center gap-4 mb-8">
-            <Cpu className="w-4 h-4 text-gray-400" />
-            <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">Creative Utilities</h2>
-            <div className="h-px bg-gray-200 flex-1" />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-           <UtilityCard 
-              title="Visual Editor"
-              description="Edit and transform existing images using natural language prompts."
-              icon={Wand2}
-              onClick={() => setMode(AppMode.EDITOR)}
-              colorTheme="purple"
-           />
-           <UtilityCard 
-              title="Asset Generator"
-              description="Create bespoke visual assets and illustrations from scratch."
-              icon={Paintbrush}
-              onClick={() => setMode(AppMode.ASSET_STUDIO)}
-              colorTheme="teal"
-           />
-           <UtilityCard 
-              title="Visual Analyzer"
-              description="Deep semantic analysis of imagery to understand style and context."
-              icon={ScanEye}
-              onClick={() => setMode(AppMode.ANALYZER)}
-              colorTheme="cyan"
-           />
-        </div>
-      </div>
       
       {/* Background Decor */}
       <div className="fixed top-0 left-0 w-full h-full -z-10 overflow-hidden pointer-events-none">
@@ -262,31 +187,9 @@ export default function App() {
                 ))}
               </div>
             </nav>
-
-            {/* Right: Tools Dropdown/Links */}
-            <div className="flex gap-2 pl-6 border-l border-gray-100">
-               <button 
-                onClick={() => setMode(AppMode.EDITOR)}
-                title="Visual Editor"
-                className={`p-2 rounded-lg transition-colors ${mode === AppMode.EDITOR ? 'bg-purple-100 text-purple-700' : 'hover:bg-gray-100 text-gray-400'}`}
-               >
-                 <Wand2 className="w-4 h-4" />
-               </button>
-               <button 
-                onClick={() => setMode(AppMode.ASSET_STUDIO)}
-                title="Asset Generator"
-                className={`p-2 rounded-lg transition-colors ${mode === AppMode.ASSET_STUDIO ? 'bg-teal-100 text-teal-700' : 'hover:bg-gray-100 text-gray-400'}`}
-               >
-                 <Paintbrush className="w-4 h-4" />
-               </button>
-               <button 
-                onClick={() => setMode(AppMode.ANALYZER)}
-                title="Image Analyzer"
-                className={`p-2 rounded-lg transition-colors ${mode === AppMode.ANALYZER ? 'bg-cyan-100 text-cyan-700' : 'hover:bg-gray-100 text-gray-400'}`}
-               >
-                 <ScanEye className="w-4 h-4" />
-               </button>
-            </div>
+            
+            {/* Spacer for right side balance if needed, or keeping it empty for clean look */}
+            <div className="w-8 hidden md:block"></div>
           </div>
         </header>
       )}
@@ -301,9 +204,6 @@ export default function App() {
           {mode === AppMode.STORYBOOK_GENERATOR && <StorybookGenerator />}
           {mode === AppMode.COOKBOOK_GENERATOR && <CookbookGenerator />}
           {mode === AppMode.LANGUAGE_GENERATOR && <LanguageGenerator />}
-          {mode === AppMode.EDITOR && <ImageEditor />}
-          {mode === AppMode.ASSET_STUDIO && <ImageGenerator />}
-          {mode === AppMode.ANALYZER && <ImageAnalyzer />}
         </div>
       </main>
 
