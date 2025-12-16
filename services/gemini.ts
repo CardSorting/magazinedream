@@ -44,7 +44,14 @@ export const generateStructuredLayout = async <T>(
   });
 
   if (response.text) {
-    return JSON.parse(response.text) as T;
+    // Sanitize: Remove markdown code blocks if present
+    const jsonString = response.text.replace(/```json\n?|```/g, '').trim();
+    try {
+      return JSON.parse(jsonString) as T;
+    } catch (e) {
+      console.error("JSON Parse Error", e);
+      throw new Error("Received malformed JSON from AI");
+    }
   }
   
   throw new Error("Failed to generate layout plan");

@@ -1,5 +1,5 @@
+import { Type } from "@google/genai";
 import { PublicationStyle, LanguageStyleId } from "../types";
-import { buildSystemPrompt } from "./base";
 
 // --- STYLES ---
 
@@ -45,114 +45,109 @@ export const getLanguageStyleById = (id: LanguageStyleId): PublicationStyle => {
 // --- SCHEMA ---
 
 export const LANGUAGE_SCHEMA = {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "AILanguageLearningArtifact",
-  "description": "A finished educational artifact for teaching and learning a language.",
-  "type": "object",
-  "required": [
-    "metadata",
-    "pedagogical_style",
-    "learning_objectives",
-    "units"
-  ],
-  "additionalProperties": false,
-
-  "properties": {
-    "metadata": {
-      "type": "object",
-      "required": [
+  type: Type.OBJECT,
+  properties: {
+    metadata: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        target_language: { type: Type.STRING },
+        source_language: { type: Type.STRING },
+        proficiency_level: { type: Type.STRING },
+        intended_audience: { type: Type.STRING },
+        estimated_duration: { type: Type.STRING }
+      },
+      required: [
         "title",
         "target_language",
         "source_language",
         "proficiency_level",
         "intended_audience",
         "estimated_duration"
-      ],
-      "properties": {
-        "title": { "type": "string" },
-        "target_language": { "type": "string" },
-        "source_language": { "type": "string" },
-        "proficiency_level": { "type": "string" },
-        "intended_audience": { "type": "string" },
-        "estimated_duration": { "type": "string" }
-      }
+      ]
     },
 
-    "pedagogical_style": {
-      "type": "object",
-      "required": ["instructional_voice", "learning_mode", "cognitive_load", "practice_emphasis", "style_locked"],
-      "properties": {
-        "instructional_voice": { "type": "string" },
-        "learning_mode": { "type": "string" },
-        "cognitive_load": { "type": "string" },
-        "practice_emphasis": { "type": "string" },
-        "style_locked": { "type": "boolean" }
-      }
+    pedagogical_style: {
+      type: Type.OBJECT,
+      properties: {
+        instructional_voice: { type: Type.STRING },
+        learning_mode: { type: Type.STRING },
+        cognitive_load: { type: Type.STRING },
+        practice_emphasis: { type: Type.STRING },
+        style_locked: { type: Type.BOOLEAN }
+      },
+      required: ["instructional_voice", "learning_mode", "cognitive_load", "practice_emphasis", "style_locked"]
     },
 
-    "learning_objectives": {
-      "type": "array",
-      "items": { "type": "string" }
+    learning_objectives: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING }
     },
 
-    "units": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["unit_number", "unit_title", "unit_goal", "lessons"],
-        "properties": {
-          "unit_number": { "type": "integer" },
-          "unit_title": { "type": "string" },
-          "unit_goal": { "type": "string" },
-          "lessons": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              // REMOVED content_blocks, practice, assessment from required list to allow Blueprint stage
-              "required": ["lesson_number", "lesson_title", "lesson_focus"],
-              "properties": {
-                "lesson_number": { "type": "integer" },
-                "lesson_title": { "type": "string" },
-                "lesson_focus": { "type": "string" },
-                "content_blocks": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "required": ["block_type", "content"],
-                    "properties": {
-                      "block_type": { "type": "string" },
-                      "content": { "type": "string" }
-                    }
+    units: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          unit_number: { type: Type.INTEGER },
+          unit_title: { type: Type.STRING },
+          unit_goal: { type: Type.STRING },
+          lessons: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                lesson_number: { type: Type.INTEGER },
+                lesson_title: { type: Type.STRING },
+                lesson_focus: { type: Type.STRING },
+                content_blocks: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      block_type: { type: Type.STRING },
+                      content: { type: Type.STRING }
+                    },
+                    required: ["block_type", "content"]
                   }
                 },
-                "practice": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "required": ["exercise_type", "prompt"],
-                    "properties": {
-                      "exercise_type": { "type": "string" },
-                      "prompt": { "type": "string" },
-                      "expected_answer": { "type": "string" },
-                      "feedback_hint": { "type": "string" }
-                    }
+                practice: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      exercise_type: { type: Type.STRING },
+                      prompt: { type: Type.STRING },
+                      expected_answer: { type: Type.STRING },
+                      feedback_hint: { type: Type.STRING }
+                    },
+                    required: ["exercise_type", "prompt"]
                   }
                 },
-                "assessment": {
-                  "type": "object",
-                  "required": ["assessment_type", "criteria"],
-                  "properties": {
-                    "assessment_type": { "type": "string" },
-                    "criteria": { "type": "array", "items": { "type": "string" } }
-                  }
+                assessment: {
+                  type: Type.OBJECT,
+                  properties: {
+                    assessment_type: { type: Type.STRING },
+                    criteria: { type: Type.ARRAY, items: { type: Type.STRING } }
+                  },
+                  required: ["assessment_type", "criteria"]
                 }
-              }
+              },
+              // Only basic metadata required for Blueprint stage
+              required: ["lesson_number", "lesson_title", "lesson_focus"]
             }
           }
-        }
+        },
+        required: ["unit_number", "unit_title", "unit_goal", "lessons"]
       }
     }
-  }
+  },
+  required: [
+    "metadata",
+    "pedagogical_style",
+    "learning_objectives",
+    "units"
+  ]
 };
 
 // --- COMPILER SYSTEM PROMPT ---

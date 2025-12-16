@@ -6,7 +6,7 @@ import { useMedia } from '../hooks/use-media';
 import { LANGUAGE_STYLES, LANGUAGE_SCHEMA, getLanguageSystemPrompt, getLanguageStyleById } from '../prompts/language';
 import { Button } from './ui/Button';
 import { LessonRenderer } from './language/LessonRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Languages, Plus, Trash2, GripVertical, Book, Users, GraduationCap } from 'lucide-react';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Languages, Plus, Trash2, GripVertical, Book, Users, GraduationCap, AlertCircle } from 'lucide-react';
 
 const STEPS = [
   { id: 1, title: 'Blueprint', icon: FileText, desc: 'Curriculum Scope' },
@@ -90,7 +90,7 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
       );
 
       if (!artifact || !artifact.units) {
-        throw new Error("Failed to generate valid curriculum structure. Please try again.");
+        throw new Error("Failed to generate valid curriculum structure. The AI response was incomplete.");
       }
       
       // Initialize state and sanitize data
@@ -120,6 +120,7 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
       }
 
     } catch (err) {
+      console.error("Generation Error:", err);
       setState(prev => ({ 
         ...prev, 
         isGeneratingPlan: false, 
@@ -422,17 +423,25 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
         </div>
       )}
 
-      <div className="flex justify-between mt-8 pt-6 border-t border-gray-100">
-         <Button variant="secondary" onClick={() => setStep(2)}>
-            <ArrowLeft className="w-4 h-4" /> Back
-         </Button>
-         <Button 
-            onClick={handleGenerate} 
-            isLoading={state.isGeneratingPlan}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-200"
-         >
-            <Sparkles className="w-4 h-4" /> Generate Courseware
-         </Button>
+      <div className="flex flex-col mt-8 pt-6 border-t border-gray-100">
+         {state.error && (
+            <div className="mb-4 p-4 bg-red-50 text-red-600 rounded-lg flex items-center gap-2 border border-red-100">
+                <AlertCircle className="w-5 h-5 shrink-0" />
+                <span className="text-sm font-medium">{state.error}</span>
+            </div>
+         )}
+         <div className="flex justify-between w-full">
+            <Button variant="secondary" onClick={() => setStep(2)}>
+                <ArrowLeft className="w-4 h-4" /> Back
+            </Button>
+            <Button 
+                onClick={handleGenerate} 
+                isLoading={state.isGeneratingPlan}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-200"
+            >
+                <Sparkles className="w-4 h-4" /> Generate Courseware
+            </Button>
+         </div>
       </div>
     </div>
   );
