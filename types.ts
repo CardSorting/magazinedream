@@ -5,7 +5,7 @@ export enum AppMode {
   MAGAZINE_GENERATOR = 'MAGAZINE_GENERATOR',
   STORYBOOK_GENERATOR = 'STORYBOOK_GENERATOR',
   COOKBOOK_GENERATOR = 'COOKBOOK_GENERATOR',
-  LANGUAGE_GENERATOR = 'LANGUAGE_GENERATOR',
+  EDUCATION_GENERATOR = 'EDUCATION_GENERATOR', // Renamed from LANGUAGE
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
@@ -198,7 +198,7 @@ export interface CookbookRecipe {
   ingredients: CookbookIngredient[];
   steps: CookbookStep[];
   image_plan?: Array<{ image_reference: string; placement: string; caption?: string }>;
-  layout_description?: string; // NEW: For full page generation
+  layout_description?: string; 
   chef_notes?: {
     success_tips: string[];
     common_mistakes: string[];
@@ -240,7 +240,7 @@ export interface LanguageContentBlock {
   content: string;
 }
 
-export interface LanguagePractice {
+export interface LanguageExercise {
   exercise_type: 'multiple_choice' | 'fill_in_blank' | 'translation' | 'matching' | 'speaking_prompt' | 'writing_prompt';
   prompt: string;
   expected_answer?: string;
@@ -257,9 +257,9 @@ export interface LanguageLesson {
   lesson_title: string;
   lesson_focus: string;
   content_blocks: LanguageContentBlock[];
-  practice: LanguagePractice[];
-  assessment: LanguageAssessment;
-  layout_description?: string; // NEW: For full page generation
+  practice: LanguageExercise[];
+  assessment?: LanguageAssessment;
+  layout_description?: string;
   generatedImageUrl?: UrlString;
   isGeneratingImage?: boolean;
 }
@@ -274,16 +274,74 @@ export interface LanguageUnit {
 export interface LanguageMetadata {
   title: string;
   target_language: string;
+  source_language: string;
   proficiency_level: string;
+  intended_audience: string;
   estimated_duration: string;
 }
 
 export interface LanguageArtifact extends BaseArtifact<LanguageMetadata> {
+  pedagogical_style: {
+    instructional_voice: string;
+    learning_mode: string;
+    cognitive_load: string;
+    practice_emphasis: string;
+    style_locked: boolean;
+  };
   learning_objectives: string[];
   units: LanguageUnit[];
 }
 
 export type LanguageState = GeneratorState<LanguageArtifact, LanguageStyleId>;
+
+// ==========================================
+// DOMAIN: ACADEMIC / EDUCATION
+// ==========================================
+
+export type EducationStyleId = 'textbook' | 'socratic' | 'case_study' | 'lab_manual' | 'visual_guide';
+
+export interface EducationContentBlock {
+  block_type: 'theory' | 'example' | 'diagram_desc' | 'historical_context' | 'code_snippet' | 'formula' | 'critical_thinking';
+  content: string;
+}
+
+export interface EducationActivity {
+  activity_type: 'quiz' | 'discussion' | 'experiment' | 'coding_challenge' | 'essay_prompt';
+  instruction: string;
+  solution_key?: string;
+}
+
+export interface EducationSection {
+  section_number: number;
+  title: string;
+  learning_goal: string;
+  content_blocks: EducationContentBlock[];
+  activities: EducationActivity[];
+  layout_description?: string; // For image generation
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface EducationModule {
+  module_number: number;
+  title: string;
+  description: string;
+  sections: EducationSection[];
+}
+
+export interface EducationMetadata {
+  title: string;
+  subject: string;
+  target_audience: string;
+  difficulty_level: string;
+}
+
+export interface EducationArtifact extends BaseArtifact<EducationMetadata> {
+  course_overview: string;
+  modules: EducationModule[];
+}
+
+export type EducationState = GeneratorState<EducationArtifact, EducationStyleId>;
 
 // ==========================================
 // DOMAIN: TOOLS

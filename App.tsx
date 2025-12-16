@@ -1,9 +1,10 @@
+
 import React, { useState } from 'react';
 import { ComicGenerator } from './components/ComicGenerator';
 import { MagazineGenerator } from './components/MagazineGenerator';
 import { StorybookGenerator } from './components/StorybookGenerator';
 import { CookbookGenerator } from './components/CookbookGenerator';
-import { LanguageGenerator } from './components/LanguageGenerator';
+import { EducationGenerator } from './components/EducationGenerator';
 import { AppMode } from './types';
 import { 
   BookOpen, 
@@ -11,7 +12,7 @@ import {
   ArrowRight, 
   BookHeart, 
   ChefHat, 
-  Languages, 
+  Library, 
   Sparkles,
   Layout
 } from 'lucide-react';
@@ -124,10 +125,10 @@ export default function App() {
               colorTheme="amber"
             />
             <StudioCard 
-              title="Language Course"
-              description="Educational curriculum designer with structured lessons, practice exercises, and assessments."
-              icon={Languages}
-              onClick={() => setMode(AppMode.LANGUAGE_GENERATOR)}
+              title="Academic Producer"
+              description="Comprehensive curriculum designer for any subject (History, STEM, Literature) with structured modules."
+              icon={Library}
+              onClick={() => setMode(AppMode.EDUCATION_GENERATOR)}
               colorTheme="blue"
             />
         </div>
@@ -170,7 +171,7 @@ export default function App() {
                   { id: AppMode.MAGAZINE_GENERATOR, label: 'Magazine', icon: Newspaper },
                   { id: AppMode.STORYBOOK_GENERATOR, label: 'Kids', icon: BookHeart },
                   { id: AppMode.COOKBOOK_GENERATOR, label: 'Cook', icon: ChefHat },
-                  { id: AppMode.LANGUAGE_GENERATOR, label: 'Learn', icon: Languages },
+                  { id: AppMode.EDUCATION_GENERATOR, label: 'Academic', icon: Library },
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -203,7 +204,7 @@ export default function App() {
           {mode === AppMode.MAGAZINE_GENERATOR && <MagazineGenerator />}
           {mode === AppMode.STORYBOOK_GENERATOR && <StorybookGenerator />}
           {mode === AppMode.COOKBOOK_GENERATOR && <CookbookGenerator />}
-          {mode === AppMode.LANGUAGE_GENERATOR && <LanguageGenerator />}
+          {mode === AppMode.EDUCATION_GENERATOR && <EducationGenerator />}
         </div>
       </main>
 
