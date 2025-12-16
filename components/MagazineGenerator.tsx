@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { MagazineState, MagazinePage, MagazineArtifact, MagazineStyleId } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
@@ -13,7 +14,7 @@ import {
 } from '../prompts/magazine';
 import { Button } from './ui/Button';
 import { PageRenderer } from './magazine/PageRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Lock, RefreshCw, Layers, Plus, Trash2 } from 'lucide-react';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Lock, RefreshCw, Layers, Plus, Trash2, GripVertical, PenTool } from 'lucide-react';
 
 const STEPS = [
   { id: 1, title: 'Blueprint', icon: FileText, desc: 'Planning' },
@@ -225,93 +226,108 @@ export const MagazineGenerator: React.FC = () => {
   // --- RENDERERS ---
 
   const renderStep1 = () => (
-    <div className="bg-white p-8 rounded-xl shadow-sm border border-magazine-200 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-8 border-b border-gray-100 pb-4">
-        <div>
-           <h2 className="text-2xl font-serif font-bold text-gray-900">Issue Blueprint</h2>
-           <p className="text-gray-500 mt-1">Define the editorial scope and features of your magazine.</p>
-        </div>
-        <FileText className="w-8 h-8 text-magazine-300" />
-      </div>
+    <div className="bg-white rounded-xl shadow-lg border border-gray-200 animate-in fade-in slide-in-from-right-4 duration-300 overflow-hidden flex flex-col md:flex-row min-h-[600px]">
       
-      <div className="grid md:grid-cols-2 gap-8 mb-8">
-         <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Magazine Title</label>
-              <input 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent outline-none font-serif"
-                placeholder="e.g. VOGUE, TIME, WIRED"
-                value={formData.title}
-                onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Tagline / Theme</label>
-              <input 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent outline-none font-sans"
-                placeholder="e.g. The Future of Fashion"
-                value={formData.tagline}
-                onChange={(e) => setFormData(prev => ({ ...prev, tagline: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Target Audience</label>
-              <select 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-gray-900 outline-none font-sans bg-white"
-                value={formData.audience}
-                onChange={(e) => setFormData(prev => ({ ...prev, audience: e.target.value }))}
-              >
-                <option value="General Interest">General Interest</option>
-                <option value="Professionals">Professionals / Tech</option>
-                <option value="Young Adult">Young Adult</option>
-                <option value="Luxury">Luxury / High Net Worth</option>
-                <option value="Niche Hobbyist">Niche Hobbyist</option>
-              </select>
-            </div>
-         </div>
+      {/* LEFT PANE: Metadata */}
+      <div className="flex-1 p-8 md:p-10 border-b md:border-b-0 md:border-r border-gray-100 flex flex-col">
+        <div className="mb-8">
+           <div className="w-12 h-12 bg-emerald-900 rounded-lg flex items-center justify-center mb-4 shadow-md">
+              <PenTool className="w-6 h-6 text-white" />
+           </div>
+           <h2 className="text-3xl font-serif font-bold text-gray-900">Editorial Blueprint</h2>
+           <p className="text-gray-500 mt-2 text-sm leading-relaxed max-w-md">
+             Define the publication's identity. This sets the tone for photography style, typography, and article structure.
+           </p>
+        </div>
+        
+        <div className="space-y-6 flex-1">
+           <div className="group">
+             <label className="block text-xs font-bold text-gray-400 mb-1.5 uppercase tracking-widest font-serif">Publication Title</label>
+             <input 
+               className="w-full p-4 bg-gray-50 border border-gray-200 rounded-sm focus:ring-0 focus:border-gray-900 focus:bg-white transition-all font-serif text-2xl placeholder:text-gray-300 outline-none"
+               placeholder="VOGUE"
+               value={formData.title}
+               onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+             />
+           </div>
+           <div className="grid grid-cols-2 gap-4">
+             <div>
+                <label className="block text-xs font-bold text-gray-400 mb-1.5 uppercase tracking-widest font-serif">Tagline</label>
+                <input 
+                  className="w-full p-3 bg-white border border-gray-200 rounded-sm focus:ring-0 focus:border-gray-900 outline-none font-sans text-sm h-[50px]"
+                  placeholder="Future of Fashion"
+                  value={formData.tagline}
+                  onChange={(e) => setFormData(prev => ({ ...prev, tagline: e.target.value }))}
+                />
+             </div>
+             <div>
+                <label className="block text-xs font-bold text-gray-400 mb-1.5 uppercase tracking-widest font-serif">Demographic</label>
+                <select 
+                  className="w-full p-3 bg-white border border-gray-200 rounded-sm focus:ring-0 focus:border-gray-900 outline-none font-sans text-sm h-[50px]"
+                  value={formData.audience}
+                  onChange={(e) => setFormData(prev => ({ ...prev, audience: e.target.value }))}
+                >
+                  <option value="General Interest">General Interest</option>
+                  <option value="Professionals">Professionals</option>
+                  <option value="Young Adult">Young Adult</option>
+                  <option value="Luxury">Luxury</option>
+                  <option value="Niche">Niche Hobbyist</option>
+                </select>
+             </div>
+           </div>
+        </div>
 
-         <div>
-            <div className="flex justify-between items-center mb-2">
-              <label className="block text-sm font-bold text-gray-700 font-serif uppercase">Articles & Features (Modules)</label>
-              <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">{formData.articles.length} Items</span>
-            </div>
-            
-            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-              {formData.articles.map((article, idx) => (
-                <div key={idx} className="flex gap-2 group animate-in slide-in-from-bottom-2 duration-300">
-                  <div className="flex items-center justify-center w-8 h-10 bg-gray-100 rounded-l-lg text-gray-400 font-serif text-xs shrink-0">
-                    {idx + 1}
-                  </div>
+        <div className="mt-8 pt-6 border-t border-gray-100">
+           <Button onClick={handleNextStep} disabled={!formData.title.trim()} className="w-full bg-emerald-900 hover:bg-emerald-800 text-white rounded-sm">
+              Create Issue Plan <ArrowRight className="w-4 h-4 ml-2" />
+           </Button>
+        </div>
+      </div>
+
+      {/* RIGHT PANE: Modules */}
+      <div className="w-full md:w-[420px] bg-gray-50 p-8 flex flex-col border-l border-gray-100">
+         <div className="flex justify-between items-end mb-6">
+           <div>
+              <h3 className="font-bold text-gray-900 font-serif uppercase tracking-wider text-sm">Table of Contents</h3>
+              <p className="text-xs text-gray-400 mt-1">Flatplan Structure</p>
+           </div>
+           <span className="bg-white border border-gray-200 px-3 py-1 rounded-full text-[10px] font-bold text-gray-500 font-mono">
+              {formData.articles.length} FEATURES
+           </span>
+         </div>
+         
+         <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-3 custom-scrollbar">
+           {formData.articles.map((article, idx) => (
+             <div key={idx} className="bg-white p-4 border border-gray-200 shadow-sm group hover:border-emerald-500 transition-all flex gap-3 items-center animate-in slide-in-from-bottom-2 duration-300">
+               <div className="text-gray-300 cursor-grab active:cursor-grabbing hover:text-gray-500">
+                  <GripVertical className="w-4 h-4" />
+               </div>
+               <div className="flex-1">
+                  <div className="text-[9px] font-mono text-gray-400 tracking-widest mb-1 uppercase">Page {String(idx + 1).padStart(2, '0')}</div>
                   <input 
-                    className="flex-1 p-2 border-y border-r border-gray-200 rounded-r-lg focus:ring-2 focus:ring-gray-900 outline-none font-sans text-sm"
-                    placeholder={`Feature ${idx + 1}...`}
+                    className="w-full text-sm font-serif text-gray-900 bg-transparent border-none p-0 focus:ring-0 placeholder:text-gray-300"
+                    placeholder="Article Headline..."
                     value={article}
                     onChange={(e) => updateModule(idx, e.target.value)}
                   />
-                  <button 
-                    onClick={() => removeModule(idx)}
-                    className="p-2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"
-                    disabled={formData.articles.length <= 1}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-            
-            <button 
-              onClick={addModule}
-              className="mt-4 w-full py-2 border-2 border-dashed border-gray-200 rounded-lg text-gray-500 font-serif text-xs uppercase hover:border-gray-900 hover:text-gray-900 transition-colors flex items-center justify-center gap-2"
-            >
-              <Plus className="w-4 h-4" /> Add Feature
-            </button>
+               </div>
+               <button 
+                 onClick={() => removeModule(idx)}
+                 className="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all p-1 hover:bg-red-50 rounded"
+                 disabled={formData.articles.length <= 1}
+               >
+                 <Trash2 className="w-4 h-4" />
+               </button>
+             </div>
+           ))}
          </div>
-      </div>
-
-      <div className="flex justify-end pt-4 border-t border-gray-100">
-         <Button onClick={handleNextStep} disabled={!formData.title.trim()}>
-            Next: Style <ArrowRight className="w-4 h-4" />
-         </Button>
+         
+         <button 
+           onClick={addModule}
+           className="mt-4 w-full py-3 border border-dashed border-gray-300 text-gray-400 font-serif text-xs uppercase tracking-widest hover:border-emerald-500 hover:text-emerald-700 hover:bg-emerald-50/50 transition-all flex items-center justify-center gap-2"
+         >
+           <Plus className="w-4 h-4" /> Add Feature
+         </button>
       </div>
     </div>
   );

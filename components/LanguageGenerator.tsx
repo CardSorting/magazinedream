@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { LanguageState, LanguageArtifact, LanguageLesson, LanguageStyleId } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
@@ -16,7 +17,7 @@ import { LessonRenderer } from './language/LessonRenderer';
 import { 
   FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, 
   CheckCircle2, Sparkles, Download, X, Upload, Palette, Languages, 
-  Lock, RefreshCw, ChevronRight, GraduationCap, Layers, Plus, Trash2
+  Lock, RefreshCw, ChevronRight, GraduationCap, Layers, Plus, Trash2, GripVertical
 } from 'lucide-react';
 
 const STEPS = [
@@ -267,106 +268,107 @@ export const LanguageGenerator: React.FC = () => {
   // --- RENDERERS ---
 
   const renderStep1 = () => (
-    <div className="bg-white p-8 rounded-xl shadow-sm border border-blue-100 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-8 border-b border-gray-100 pb-4">
-        <div>
-           <h2 className="text-2xl font-serif font-bold text-gray-900">Curriculum Blueprint</h2>
-           <p className="text-gray-500 mt-1">Define the scope, audience, and modular structure of your course.</p>
-        </div>
-        <Languages className="w-8 h-8 text-blue-500" />
-      </div>
+    <div className="bg-white rounded-xl shadow-lg border border-blue-100 animate-in fade-in slide-in-from-right-4 duration-300 overflow-hidden flex flex-col md:flex-row min-h-[600px]">
       
-      <div className="grid md:grid-cols-2 gap-8 mb-8">
-         <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Course Title</label>
-              <input 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-sans"
-                placeholder="e.g. Tokyo Survival Guide"
-                value={formData.title}
-                onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Target Language</label>
-              <input 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-sans"
-                placeholder="e.g. Japanese, French, Python"
-                value={formData.targetLanguage}
-                onChange={(e) => setFormData(prev => ({ ...prev, targetLanguage: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Audience</label>
-              <select 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-sans bg-white"
-                value={formData.audience}
-                onChange={(e) => setFormData(prev => ({ ...prev, audience: e.target.value }))}
-              >
-                <option value="Adult Learners">Adult Learners</option>
-                <option value="Kids (5-10)">Kids (5-10)</option>
-                <option value="Teens">Teens</option>
-                <option value="Travelers">Travelers</option>
-                <option value="Professionals">Professionals</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Proficiency</label>
-              <select 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-sans bg-white"
-                value={formData.proficiency}
-                onChange={(e) => setFormData(prev => ({ ...prev, proficiency: e.target.value }))}
-              >
-                <option value="Beginner (A1)">Beginner (A1)</option>
-                <option value="Elementary (A2)">Elementary (A2)</option>
-                <option value="Intermediate (B1/B2)">Intermediate (B1/B2)</option>
-                <option value="Advanced (C1)">Advanced (C1)</option>
-              </select>
-            </div>
-         </div>
+      {/* LEFT PANE: Metadata */}
+      <div className="flex-1 p-8 md:p-10 border-b md:border-b-0 md:border-r border-blue-100 flex flex-col">
+        <div className="mb-8">
+           <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center mb-4 shadow-md">
+              <Languages className="w-6 h-6 text-white" />
+           </div>
+           <h2 className="text-3xl font-serif font-bold text-gray-900">Curriculum Blueprint</h2>
+           <p className="text-gray-500 mt-2 text-sm leading-relaxed max-w-md">
+             Define the pedagogical scope. This structure informs how the AI designs lessons, exercises, and cultural notes.
+           </p>
+        </div>
+        
+        <div className="space-y-6 flex-1">
+           <div className="group">
+             <label className="block text-xs font-bold text-blue-400 mb-1.5 uppercase tracking-widest font-serif">Course Title</label>
+             <input 
+               className="w-full p-4 bg-blue-50/50 border border-blue-100 rounded-lg focus:ring-2 focus:ring-blue-200 focus:bg-white transition-all font-serif text-xl placeholder:text-blue-200 outline-none text-gray-900"
+               placeholder="Japanese for Travelers"
+               value={formData.title}
+               onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+             />
+           </div>
+           <div className="grid grid-cols-2 gap-4">
+             <div>
+                <label className="block text-xs font-bold text-blue-400 mb-1.5 uppercase tracking-widest font-serif">Target Language</label>
+                <input 
+                  className="w-full p-3 bg-white border border-blue-100 rounded-lg focus:ring-2 focus:ring-blue-200 outline-none font-sans text-sm h-[52px]"
+                  placeholder="e.g. Japanese"
+                  value={formData.targetLanguage}
+                  onChange={(e) => setFormData(prev => ({ ...prev, targetLanguage: e.target.value }))}
+                />
+             </div>
+             <div>
+                <label className="block text-xs font-bold text-blue-400 mb-1.5 uppercase tracking-widest font-serif">Proficiency</label>
+                <select 
+                  className="w-full p-3 bg-white border border-blue-100 rounded-lg focus:ring-2 focus:ring-blue-200 outline-none font-sans text-sm h-[52px]"
+                  value={formData.proficiency}
+                  onChange={(e) => setFormData(prev => ({ ...prev, proficiency: e.target.value }))}
+                >
+                  <option value="Beginner (A1)">Beginner (A1)</option>
+                  <option value="Elementary (A2)">Elementary (A2)</option>
+                  <option value="Intermediate (B1/B2)">Intermediate (B1/B2)</option>
+                  <option value="Advanced (C1)">Advanced (C1)</option>
+                </select>
+             </div>
+           </div>
+        </div>
 
-         <div>
-            <div className="flex justify-between items-center mb-2">
-              <label className="block text-sm font-bold text-gray-700 font-serif uppercase">Syllabus Modules</label>
-              <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">{formData.modules.length} Units</span>
-            </div>
-            
-            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-              {formData.modules.map((mod, idx) => (
-                <div key={idx} className="flex gap-2 group animate-in slide-in-from-bottom-2 duration-300">
-                  <div className="flex items-center justify-center w-8 h-10 bg-gray-100 rounded-l-lg text-gray-400 font-serif text-xs shrink-0">
-                    {idx + 1}
-                  </div>
+        <div className="mt-8 pt-6 border-t border-blue-100">
+           <Button onClick={handleNextStep} disabled={!formData.title.trim()} className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-lg">
+              Design Syllabus <ArrowRight className="w-4 h-4 ml-2" />
+           </Button>
+        </div>
+      </div>
+
+      {/* RIGHT PANE: Modules */}
+      <div className="w-full md:w-[420px] bg-slate-50 p-8 flex flex-col border-l border-blue-100">
+         <div className="flex justify-between items-end mb-6">
+           <div>
+              <h3 className="font-bold text-blue-900 font-serif uppercase tracking-wider text-sm">Syllabus Modules</h3>
+              <p className="text-xs text-gray-400 mt-1">Unit Structure</p>
+           </div>
+           <span className="bg-white border border-blue-200 px-3 py-1 rounded-full text-[10px] font-bold text-blue-600 font-mono">
+              {formData.modules.length} UNITS
+           </span>
+         </div>
+         
+         <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-3 custom-scrollbar">
+           {formData.modules.map((mod, idx) => (
+             <div key={idx} className="bg-white p-4 border border-blue-100 shadow-sm rounded-lg group hover:border-blue-400 transition-all flex gap-3 items-center animate-in slide-in-from-bottom-2 duration-300">
+               <div className="text-slate-300 cursor-grab active:cursor-grabbing hover:text-slate-500">
+                  <GripVertical className="w-4 h-4" />
+               </div>
+               <div className="flex-1">
+                  <div className="text-[10px] font-mono text-blue-300 mb-1 uppercase">Unit {String(idx + 1).padStart(2, '0')}</div>
                   <input 
-                    className="flex-1 p-2 border-y border-r border-gray-200 rounded-r-lg focus:ring-2 focus:ring-blue-500 outline-none font-sans text-sm"
-                    placeholder={`Unit ${idx + 1}...`}
+                    className="w-full text-sm font-medium text-gray-900 bg-transparent border-none p-0 focus:ring-0 placeholder:text-slate-300"
+                    placeholder="Unit Topic..."
                     value={mod}
                     onChange={(e) => updateModule(idx, e.target.value)}
                   />
-                  <button 
-                    onClick={() => removeModule(idx)}
-                    className="p-2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"
-                    disabled={formData.modules.length <= 1}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-            
-            <button 
-              onClick={addModule}
-              className="mt-4 w-full py-2 border-2 border-dashed border-gray-200 rounded-lg text-gray-500 font-serif text-xs uppercase hover:border-blue-900 hover:text-blue-900 transition-colors flex items-center justify-center gap-2"
-            >
-              <Plus className="w-4 h-4" /> Add Module
-            </button>
+               </div>
+               <button 
+                 onClick={() => removeModule(idx)}
+                 className="text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all p-1 hover:bg-red-50 rounded"
+                 disabled={formData.modules.length <= 1}
+               >
+                 <Trash2 className="w-4 h-4" />
+               </button>
+             </div>
+           ))}
          </div>
-      </div>
-
-      <div className="flex justify-end pt-4 border-t border-gray-100">
-         <Button onClick={handleNextStep} disabled={!formData.title.trim()}>
-            Next: Pedagogy <ArrowRight className="w-4 h-4" />
-         </Button>
+         
+         <button 
+           onClick={addModule}
+           className="mt-4 w-full py-3 border border-dashed border-blue-300 rounded-lg text-blue-500 font-bold text-xs uppercase hover:bg-blue-50 transition-all flex items-center justify-center gap-2"
+         >
+           <Plus className="w-4 h-4" /> Add Unit
+         </button>
       </div>
     </div>
   );

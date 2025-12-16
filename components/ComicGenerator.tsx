@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { ComicState, ComicPage, ComicArtifact, ComicStyleId, ComicPanel } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
@@ -13,7 +14,7 @@ import {
 } from '../prompts/comic';
 import { Button } from './ui/Button';
 import { ComicPageRenderer } from './comic/ComicPageRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Layers, RefreshCw, Lock, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Layers, RefreshCw, Lock, ChevronRight, Plus, Trash2, GripVertical, BookOpen } from 'lucide-react';
 
 const STEPS = [
   { id: 1, title: 'Blueprint', icon: FileText, desc: 'Structure' },
@@ -233,94 +234,110 @@ export const ComicGenerator: React.FC = () => {
   // --- RENDERERS ---
 
   const renderStep1 = () => (
-    <div className="bg-white p-8 rounded-xl shadow-sm border border-comic-200 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-8 border-b border-gray-100 pb-4">
-        <div>
-           <h2 className="text-2xl font-display text-gray-900 tracking-wide">Comic Blueprint</h2>
-           <p className="text-gray-500 mt-1 font-comic text-sm">Define the scope, genre, and key beats of your story.</p>
-        </div>
-        <FileText className="w-8 h-8 text-comic-900" />
-      </div>
+    <div className="bg-white rounded-xl shadow-lg border border-gray-200 animate-in fade-in slide-in-from-right-4 duration-300 overflow-hidden flex flex-col md:flex-row min-h-[600px]">
       
-      <div className="grid md:grid-cols-2 gap-8 mb-8">
-        <div className="space-y-4">
-           <div>
-             <label className="block text-sm font-bold text-gray-700 mb-2 font-comic uppercase">Comic Title</label>
+      {/* LEFT PANE: Metadata */}
+      <div className="flex-1 p-8 md:p-10 border-b md:border-b-0 md:border-r border-gray-100 flex flex-col">
+        <div className="mb-8">
+           <div className="w-12 h-12 bg-yellow-400 rounded-lg flex items-center justify-center mb-4 border-2 border-black shadow-[4px_4px_0px_rgba(0,0,0,1)]">
+              <BookOpen className="w-6 h-6 text-black" />
+           </div>
+           <h2 className="text-3xl font-display text-gray-900 tracking-wide uppercase">Series Bible</h2>
+           <p className="text-gray-500 mt-2 font-comic text-sm leading-relaxed max-w-md">
+             Establish the core identity of your comic. These details will guide the AI in maintaining narrative and visual consistency.
+           </p>
+        </div>
+        
+        <div className="space-y-6 flex-1">
+           <div className="group">
+             <label className="block text-xs font-bold text-gray-400 mb-1.5 uppercase tracking-widest font-comic">Series Title</label>
              <input 
-               className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-comic-900 focus:border-transparent outline-none font-sans"
-               placeholder="e.g. The Neon Detective"
+               className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-xl focus:ring-0 focus:border-black focus:bg-white transition-all font-display text-xl placeholder:text-gray-300 outline-none"
+               placeholder="THE DARK NEBULA"
                value={formData.title}
                onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
              />
            </div>
-           <div>
-             <label className="block text-sm font-bold text-gray-700 mb-2 font-comic uppercase">Genre</label>
-             <select 
-               className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-comic-900 outline-none font-sans bg-white"
-               value={formData.genre}
-               onChange={(e) => setFormData(prev => ({ ...prev, genre: e.target.value }))}
-             >
-               <option value="Superhero">Superhero</option>
-               <option value="Sci-Fi">Sci-Fi / Cyberpunk</option>
-               <option value="Noir">Noir / Mystery</option>
-               <option value="Fantasy">Fantasy</option>
-               <option value="Slice of Life">Slice of Life</option>
-               <option value="Horror">Horror</option>
-             </select>
-           </div>
-           <div>
-             <label className="block text-sm font-bold text-gray-700 mb-2 font-comic uppercase">Main Character</label>
-             <input 
-               className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-comic-900 focus:border-transparent outline-none font-sans"
-               placeholder="e.g. Jack Bolt, a retired speedster"
-               value={formData.mainCharacter}
-               onChange={(e) => setFormData(prev => ({ ...prev, mainCharacter: e.target.value }))}
-             />
+           <div className="grid grid-cols-2 gap-4">
+             <div>
+                <label className="block text-xs font-bold text-gray-400 mb-1.5 uppercase tracking-widest font-comic">Genre</label>
+                <select 
+                  className="w-full p-3 bg-white border-2 border-gray-100 rounded-xl focus:ring-0 focus:border-black outline-none font-sans text-sm h-[52px]"
+                  value={formData.genre}
+                  onChange={(e) => setFormData(prev => ({ ...prev, genre: e.target.value }))}
+                >
+                  <option value="Superhero">Superhero</option>
+                  <option value="Sci-Fi">Sci-Fi / Cyberpunk</option>
+                  <option value="Noir">Noir / Mystery</option>
+                  <option value="Fantasy">Fantasy</option>
+                  <option value="Slice of Life">Slice of Life</option>
+                  <option value="Horror">Horror</option>
+                </select>
+             </div>
+             <div>
+                <label className="block text-xs font-bold text-gray-400 mb-1.5 uppercase tracking-widest font-comic">Protagonist</label>
+                <input 
+                  className="w-full p-3 bg-white border-2 border-gray-100 rounded-xl focus:ring-0 focus:border-black outline-none font-sans text-sm h-[52px]"
+                  placeholder="e.g. Jack Bolt"
+                  value={formData.mainCharacter}
+                  onChange={(e) => setFormData(prev => ({ ...prev, mainCharacter: e.target.value }))}
+                />
+             </div>
            </div>
         </div>
 
-        <div>
-           <div className="flex justify-between items-center mb-2">
-             <label className="block text-sm font-bold text-gray-700 font-comic uppercase">Story Beats (Modules)</label>
-             <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">{formData.storyBeats.length} Beats</span>
-           </div>
-           
-           <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-             {formData.storyBeats.map((beat, idx) => (
-               <div key={idx} className="flex gap-2 group animate-in slide-in-from-bottom-2 duration-300">
-                 <div className="flex items-center justify-center w-8 h-10 bg-gray-100 rounded-l-lg text-gray-400 font-comic text-xs shrink-0">
-                   {idx + 1}
-                 </div>
-                 <input 
-                   className="flex-1 p-2 border-y border-r border-gray-200 rounded-r-lg focus:ring-2 focus:ring-comic-900 outline-none font-sans text-sm"
-                   placeholder={`Beat ${idx + 1} description...`}
-                   value={beat}
-                   onChange={(e) => updateModule(idx, e.target.value)}
-                 />
-                 <button 
-                   onClick={() => removeModule(idx)}
-                   className="p-2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"
-                   disabled={formData.storyBeats.length <= 1}
-                 >
-                   <Trash2 className="w-4 h-4" />
-                 </button>
-               </div>
-             ))}
-           </div>
-           
-           <button 
-             onClick={addModule}
-             className="mt-4 w-full py-2 border-2 border-dashed border-gray-200 rounded-lg text-gray-500 font-comic text-xs uppercase hover:border-comic-900 hover:text-comic-900 transition-colors flex items-center justify-center gap-2"
-           >
-             <Plus className="w-4 h-4" /> Add Story Beat
-           </button>
+        <div className="mt-8 pt-6 border-t border-gray-100">
+           <Button onClick={handleNextStep} disabled={!formData.title.trim()} className="w-full bg-black text-white hover:bg-gray-900 shadow-lg">
+              Initialize Project <ArrowRight className="w-4 h-4 ml-2" />
+           </Button>
         </div>
       </div>
 
-      <div className="flex justify-end pt-4 border-t border-gray-100">
-         <Button onClick={handleNextStep} disabled={!formData.title.trim()}>
-            Next: Style <ArrowRight className="w-4 h-4" />
-         </Button>
+      {/* RIGHT PANE: Modules */}
+      <div className="w-full md:w-[420px] bg-gray-50/50 p-8 flex flex-col">
+         <div className="flex justify-between items-end mb-6">
+           <div>
+              <h3 className="font-bold text-gray-900 font-comic uppercase text-sm">Story Arc</h3>
+              <p className="text-xs text-gray-400 mt-1">Define key narrative beats</p>
+           </div>
+           <span className="bg-white border border-gray-200 px-2 py-1 rounded-md text-[10px] font-bold text-gray-500 font-mono shadow-sm">
+              {formData.storyBeats.length.toString().padStart(2, '0')} BEATS
+           </span>
+         </div>
+         
+         <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-3 custom-scrollbar">
+           {formData.storyBeats.map((beat, idx) => (
+             <div key={idx} className="bg-white p-3 rounded-xl border border-gray-200 shadow-sm group hover:border-yellow-400 transition-colors flex gap-3 items-start animate-in slide-in-from-bottom-2 duration-300">
+               <div className="mt-2 text-gray-300 cursor-grab active:cursor-grabbing">
+                  <GripVertical className="w-4 h-4" />
+               </div>
+               <div className="flex-1">
+                  <div className="text-[10px] font-mono text-gray-400 mb-1">BEAT {String(idx + 1).padStart(2, '0')}</div>
+                  <textarea 
+                    rows={2}
+                    className="w-full text-sm font-medium text-gray-900 bg-transparent border-none p-0 focus:ring-0 resize-none placeholder:text-gray-300 leading-snug"
+                    placeholder="Describe the action..."
+                    value={beat}
+                    onChange={(e) => updateModule(idx, e.target.value)}
+                  />
+               </div>
+               <button 
+                 onClick={() => removeModule(idx)}
+                 className="mt-1 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all p-1 hover:bg-red-50 rounded-md"
+                 disabled={formData.storyBeats.length <= 1}
+               >
+                 <Trash2 className="w-3.5 h-3.5" />
+               </button>
+             </div>
+           ))}
+         </div>
+         
+         <button 
+           onClick={addModule}
+           className="mt-4 w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-400 font-bold font-comic text-xs uppercase hover:border-yellow-400 hover:text-yellow-600 hover:bg-yellow-50 transition-all flex items-center justify-center gap-2 group"
+         >
+           <Plus className="w-4 h-4 group-hover:scale-110 transition-transform" /> Add Story Beat
+         </button>
       </div>
     </div>
   );

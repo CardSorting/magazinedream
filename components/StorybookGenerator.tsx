@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { StorybookState, StorybookPage, StorybookArtifact, StorybookStyleId } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
@@ -13,7 +14,7 @@ import {
 } from '../prompts/storybook';
 import { Button } from './ui/Button';
 import { StorybookPageRenderer } from './storybook/StorybookPageRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, RefreshCw, Layers, Plus, Trash2 } from 'lucide-react';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, RefreshCw, Layers, Plus, Trash2, GripVertical, BookHeart } from 'lucide-react';
 
 const STEPS = [
   { id: 1, title: 'Concept', icon: FileText, desc: 'Planning' },
@@ -223,91 +224,106 @@ export const StorybookGenerator: React.FC = () => {
   // --- RENDERERS ---
 
   const renderStep1 = () => (
-    <div className="bg-white p-8 rounded-xl shadow-sm border border-indigo-100 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="flex items-center justify-between mb-8 border-b border-gray-100 pb-4">
-        <div>
-           <h2 className="text-2xl font-serif font-bold text-gray-900">Story Blueprint</h2>
-           <p className="text-gray-500 mt-1">Define the core concept, characters, and structure.</p>
-        </div>
-        <FileText className="w-8 h-8 text-indigo-400" />
-      </div>
+    <div className="bg-white rounded-2xl shadow-xl border border-indigo-50 animate-in fade-in slide-in-from-right-4 duration-300 overflow-hidden flex flex-col md:flex-row min-h-[600px]">
       
-      <div className="grid md:grid-cols-2 gap-8 mb-8">
-         <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Story Title</label>
-              <input 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-900 focus:border-transparent outline-none font-sans"
-                placeholder="e.g. The Brave Little Toaster"
-                value={formData.title}
-                onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Age Range</label>
-              <select 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-900 outline-none font-sans bg-white"
-                value={formData.ageRange}
-                onChange={(e) => setFormData(prev => ({ ...prev, ageRange: e.target.value }))}
-              >
-                <option value="0-2 years">Toddler (0-2 years)</option>
-                <option value="3-5 years">Preschool (3-5 years)</option>
-                <option value="6-8 years">Early Reader (6-8 years)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 font-serif uppercase">Theme / Moral</label>
-              <input 
-                className="w-full p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-900 focus:border-transparent outline-none font-sans"
-                placeholder="e.g. Friendship, Courage, Sharing"
-                value={formData.theme}
-                onChange={(e) => setFormData(prev => ({ ...prev, theme: e.target.value }))}
-              />
-            </div>
-         </div>
+      {/* LEFT PANE: Metadata */}
+      <div className="flex-1 p-8 md:p-10 border-b md:border-b-0 md:border-r border-indigo-50 flex flex-col">
+        <div className="mb-8">
+           <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mb-4">
+              <BookHeart className="w-6 h-6 text-indigo-600" />
+           </div>
+           <h2 className="text-3xl font-bold text-gray-900 tracking-tight text-indigo-900">Storybook Maker</h2>
+           <p className="text-gray-500 mt-2 text-sm leading-relaxed max-w-md">
+             Craft a magical tale. Set the age range and theme to ensure the content connects with your young readers.
+           </p>
+        </div>
+        
+        <div className="space-y-6 flex-1">
+           <div className="group">
+             <label className="block text-xs font-bold text-indigo-300 mb-1.5 uppercase tracking-widest">Book Title</label>
+             <input 
+               className="w-full p-4 bg-indigo-50/50 border border-indigo-100 rounded-xl focus:ring-2 focus:ring-indigo-200 focus:bg-white transition-all font-serif text-xl placeholder:text-indigo-200 outline-none text-indigo-900"
+               placeholder="The Lonely Cloud"
+               value={formData.title}
+               onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+             />
+           </div>
+           <div className="grid grid-cols-2 gap-4">
+             <div>
+                <label className="block text-xs font-bold text-indigo-300 mb-1.5 uppercase tracking-widest">Age Group</label>
+                <select 
+                  className="w-full p-3 bg-white border border-indigo-100 rounded-xl focus:ring-2 focus:ring-indigo-100 outline-none font-sans text-sm h-[52px] text-indigo-900"
+                  value={formData.ageRange}
+                  onChange={(e) => setFormData(prev => ({ ...prev, ageRange: e.target.value }))}
+                >
+                  <option value="0-2 years">Toddler (0-2)</option>
+                  <option value="3-5 years">Preschool (3-5)</option>
+                  <option value="6-8 years">Early Reader (6-8)</option>
+                </select>
+             </div>
+             <div>
+                <label className="block text-xs font-bold text-indigo-300 mb-1.5 uppercase tracking-widest">Core Theme</label>
+                <input 
+                  className="w-full p-3 bg-white border border-indigo-100 rounded-xl focus:ring-2 focus:ring-indigo-100 outline-none font-sans text-sm h-[52px] text-indigo-900"
+                  placeholder="e.g. Kindness"
+                  value={formData.theme}
+                  onChange={(e) => setFormData(prev => ({ ...prev, theme: e.target.value }))}
+                />
+             </div>
+           </div>
+        </div>
 
-         <div>
-            <div className="flex justify-between items-center mb-2">
-              <label className="block text-sm font-bold text-gray-700 font-serif uppercase">Story Key Moments (Modules)</label>
-              <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">{formData.storyPages.length} Scenes</span>
-            </div>
-            
-            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-              {formData.storyPages.map((page, idx) => (
-                <div key={idx} className="flex gap-2 group animate-in slide-in-from-bottom-2 duration-300">
-                  <div className="flex items-center justify-center w-8 h-10 bg-gray-100 rounded-l-lg text-gray-400 font-serif text-xs shrink-0">
-                    {idx + 1}
-                  </div>
+        <div className="mt-8 pt-6 border-t border-indigo-50">
+           <Button onClick={handleNextStep} disabled={!formData.title.trim()} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-indigo-200 shadow-lg">
+              Start Writing <ArrowRight className="w-4 h-4 ml-2" />
+           </Button>
+        </div>
+      </div>
+
+      {/* RIGHT PANE: Modules */}
+      <div className="w-full md:w-[420px] bg-indigo-50/30 p-8 flex flex-col">
+         <div className="flex justify-between items-end mb-6">
+           <div>
+              <h3 className="font-bold text-indigo-900 uppercase tracking-wide text-sm">Storyboard</h3>
+              <p className="text-xs text-indigo-400 mt-1">Scene-by-scene breakdown</p>
+           </div>
+           <span className="bg-white border border-indigo-100 px-3 py-1 rounded-full text-[10px] font-bold text-indigo-400">
+              {formData.storyPages.length} SCENES
+           </span>
+         </div>
+         
+         <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-3 custom-scrollbar">
+           {formData.storyPages.map((page, idx) => (
+             <div key={idx} className="bg-white p-3 rounded-2xl border border-indigo-100 shadow-sm group hover:border-indigo-300 transition-all flex gap-3 items-center animate-in slide-in-from-bottom-2 duration-300">
+               <div className="ml-1 text-indigo-200 cursor-grab active:cursor-grabbing hover:text-indigo-400">
+                  <GripVertical className="w-4 h-4" />
+               </div>
+               <div className="flex-1">
+                  <div className="text-[9px] font-bold text-indigo-300 tracking-wider mb-1 uppercase">Scene {String(idx + 1).padStart(2, '0')}</div>
                   <input 
-                    className="flex-1 p-2 border-y border-r border-gray-200 rounded-r-lg focus:ring-2 focus:ring-indigo-900 outline-none font-sans text-sm"
-                    placeholder={`Scene ${idx + 1}...`}
+                    className="w-full text-sm font-medium text-indigo-900 bg-transparent border-none p-0 focus:ring-0 placeholder:text-indigo-200"
+                    placeholder="Scene Description..."
                     value={page}
                     onChange={(e) => updateModule(idx, e.target.value)}
                   />
-                  <button 
-                    onClick={() => removeModule(idx)}
-                    className="p-2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"
-                    disabled={formData.storyPages.length <= 1}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-            
-            <button 
-              onClick={addModule}
-              className="mt-4 w-full py-2 border-2 border-dashed border-gray-200 rounded-lg text-gray-500 font-serif text-xs uppercase hover:border-indigo-900 hover:text-indigo-900 transition-colors flex items-center justify-center gap-2"
-            >
-              <Plus className="w-4 h-4" /> Add Scene
-            </button>
+               </div>
+               <button 
+                 onClick={() => removeModule(idx)}
+                 className="text-indigo-200 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all p-1.5 hover:bg-red-50 rounded-full"
+                 disabled={formData.storyPages.length <= 1}
+               >
+                 <Trash2 className="w-4 h-4" />
+               </button>
+             </div>
+           ))}
          </div>
-      </div>
-
-      <div className="flex justify-end pt-4 border-t border-gray-100">
-         <Button onClick={handleNextStep} disabled={!formData.title.trim()}>
-            Next: Art Style <ArrowRight className="w-4 h-4" />
-         </Button>
+         
+         <button 
+           onClick={addModule}
+           className="mt-4 w-full py-3 border-2 border-dashed border-indigo-200 rounded-xl text-indigo-400 font-bold text-xs uppercase hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50 transition-all flex items-center justify-center gap-2"
+         >
+           <Plus className="w-4 h-4" /> Add New Scene
+         </button>
       </div>
     </div>
   );
