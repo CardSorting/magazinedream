@@ -14,6 +14,7 @@ export enum AppMode {
   PLANNER_GENERATOR = 'PLANNER_GENERATOR',
   MANHWA_GENERATOR = 'MANHWA_GENERATOR',
   MANGA_GENERATOR = 'MANGA_GENERATOR',
+  INSTRUCTIONAL_GENERATOR = 'INSTRUCTIONAL_GENERATOR',
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
@@ -606,6 +607,41 @@ export interface PlannerArtifact extends BaseArtifact<PlannerMetadata> {
 }
 
 export type PlannerState = GeneratorState<PlannerArtifact, PlannerStyleId>;
+
+// ==========================================
+// DOMAIN: INSTRUCTIONAL / MANUAL
+// ==========================================
+
+export type InstructionalStyleId = 'assembly_minimalist' | 'tech_blueprint' | 'field_survival' | 'modern_guide';
+
+export interface InstructionalStep {
+  step_number: number;
+  instruction: string;
+  warning?: string;
+}
+
+export interface InstructionalPage {
+  page_number: number;
+  title: string;
+  description: string;
+  steps: InstructionalStep[];
+  tools_needed?: string[];
+  visual_prompt: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface InstructionalMetadata {
+  title: string;
+  subject_matter: string;
+  target_audience: string;
+}
+
+export interface InstructionalArtifact extends BaseArtifact<InstructionalMetadata> {
+  pages: InstructionalPage[];
+}
+
+export type InstructionalState = GeneratorState<InstructionalArtifact, InstructionalStyleId>;
 
 // ==========================================
 // DOMAIN: TOOLS

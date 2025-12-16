@@ -13,6 +13,7 @@ import { StickerBookGenerator } from './components/StickerBookGenerator';
 import { PlannerGenerator } from './components/PlannerGenerator';
 import { ManhwaGenerator } from './components/ManhwaGenerator';
 import { MangaGenerator } from './components/MangaGenerator';
+import { InstructionalGenerator } from './components/InstructionalGenerator';
 import { AppMode } from './types';
 import { 
   BookOpen, 
@@ -32,7 +33,8 @@ import {
   Smartphone,
   PenTool,
   Coffee,
-  Gamepad2
+  Gamepad2,
+  Wrench
 } from 'lucide-react';
 
 export default function App() {
@@ -180,6 +182,13 @@ export default function App() {
                 onClick={() => setMode(AppMode.EDUCATION_GENERATOR)}
                 colorTheme="blue"
               />
+              <StudioCard 
+                title="Instructional Stylebook"
+                description="Create technical manuals, assembly guides, and step-by-step visual instructions."
+                icon={Wrench}
+                onClick={() => setMode(AppMode.INSTRUCTIONAL_GENERATOR)}
+                colorTheme="gray"
+              />
           </div>
         </section>
 
@@ -297,6 +306,7 @@ export default function App() {
                   { id: AppMode.MANGA_GENERATOR, label: 'Manga', icon: PenTool },
                   { id: AppMode.MANHWA_GENERATOR, label: 'Manhwa', icon: Smartphone },
                   { id: AppMode.MAGAZINE_GENERATOR, label: 'Magazine', icon: Newspaper },
+                  { id: AppMode.INSTRUCTIONAL_GENERATOR, label: 'Manuals', icon: Wrench },
                   { id: AppMode.STORYBOOK_GENERATOR, label: 'Kids', icon: BookHeart },
                   { id: AppMode.COOKBOOK_GENERATOR, label: 'Cook', icon: ChefHat },
                   { id: AppMode.EDUCATION_GENERATOR, label: 'Academic', icon: Library },
@@ -347,6 +357,7 @@ export default function App() {
           {mode === AppMode.PLANNER_GENERATOR && <PlannerGenerator />}
           {mode === AppMode.MANHWA_GENERATOR && <ManhwaGenerator />}
           {mode === AppMode.MANGA_GENERATOR && <MangaGenerator />}
+          {mode === AppMode.INSTRUCTIONAL_GENERATOR && <InstructionalGenerator />}
         </div>
       </main>
 
