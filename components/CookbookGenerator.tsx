@@ -43,7 +43,7 @@ export const CookbookGenerator: React.FC = () => {
     title: '',
     cuisine: 'Modern American',
     dietary: 'None',
-    chapters: ['Starters & Snacks', 'Mains', 'Sweet Endings']
+    chapters: ['Table of Contents', 'Starters & Snacks', 'Mains', 'Sweet Endings', 'Glossary', 'Index']
   });
 
   const [isExporting, setIsExporting] = useState(false);

@@ -39,7 +39,7 @@ export const StorybookGenerator: React.FC = () => {
     title: '',
     ageRange: '3-5 years',
     theme: '',
-    storyPages: ['Introduction', 'The Adventure Begins', 'Happy Ending']
+    storyPages: ['Table of Contents', 'Introduction', 'The Adventure Begins', 'Happy Ending', 'Glossary', 'Index']
   });
 
   const [isExporting, setIsExporting] = useState(false);

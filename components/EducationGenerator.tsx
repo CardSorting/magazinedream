@@ -44,7 +44,7 @@ export const EducationGenerator: React.FC = () => {
     subject: 'History',
     audience: 'University Undergrad',
     difficulty: 'Intermediate',
-    modules: ['Foundations & Theory', 'Practical Applications']
+    modules: ['Table of Contents', 'Foundations & Theory', 'Practical Applications', 'Glossary', 'Index']
   });
 
   const [isExporting, setIsExporting] = useState(false);

@@ -39,7 +39,7 @@ export const ComicGenerator: React.FC = () => {
     title: '',
     genre: 'Superhero',
     mainCharacter: '',
-    storyBeats: ['Introduction', 'Inciting Incident']
+    storyBeats: ['Table of Contents', 'Introduction', 'Inciting Incident', 'Glossary', 'Index']
   });
 
   const [isExporting, setIsExporting] = useState(false);

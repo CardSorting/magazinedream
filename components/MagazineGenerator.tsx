@@ -39,7 +39,7 @@ export const MagazineGenerator: React.FC = () => {
     title: '',
     tagline: '',
     audience: 'General Interest',
-    articles: ['Cover Story', 'Editor\'s Letter', 'Feature Article']
+    articles: ['Table of Contents', 'Editor\'s Letter', 'Cover Story', 'Feature Article', 'Glossary', 'Index']
   });
 
   const [isExporting, setIsExporting] = useState(false);
