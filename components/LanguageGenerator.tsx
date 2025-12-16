@@ -88,12 +88,20 @@ ${lessonPrompts.map((p, i) => `Module ${i + 1}: ${p}`).join('\n')}`;
         LANGUAGE_SCHEMA,
         "COURSE BLUEPRINT"
       );
+
+      if (!artifact || !artifact.units) {
+        throw new Error("Failed to generate valid curriculum structure. Please try again.");
+      }
       
-      // Initialize state for the first lesson of the first unit
-      const unitsWithStatus = artifact.units.map(unit => ({
+      // Initialize state and sanitize data
+      // Blueprint stage might return empty content_blocks, we ensure they are initialized
+      const unitsWithStatus = (artifact.units || []).map(unit => ({
         ...unit,
-        lessons: unit.lessons.map(lesson => ({
+        lessons: (unit.lessons || []).map(lesson => ({
             ...lesson,
+            content_blocks: lesson.content_blocks || [], 
+            practice: lesson.practice || [],
+            assessment: lesson.assessment || { assessment_type: 'self_check', criteria: [] },
             isGeneratingImage: true 
         }))
       }));

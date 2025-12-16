@@ -108,7 +108,8 @@ export const LANGUAGE_SCHEMA = {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["lesson_number", "lesson_title", "lesson_focus", "content_blocks", "practice", "assessment"],
+              // REMOVED content_blocks, practice, assessment from required list to allow Blueprint stage
+              "required": ["lesson_number", "lesson_title", "lesson_focus"],
               "properties": {
                 "lesson_number": { "type": "integer" },
                 "lesson_title": { "type": "string" },
