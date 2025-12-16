@@ -11,7 +11,7 @@ export const COMIC_STYLES: Record<ComicStyleId, PublicationStyle> = {
     description: 'Black and white, high energy, dynamic speed lines, expressive faces.',
     visualPreviewColor: 'bg-neutral-900',
     systemInstruction: `VISUAL STYLE: Black and white ink, screentones, dynamic angles, emotional intensity.\nLAYOUT: Read right-to-left flow simulated in panel ordering, vertical emphasis.`,
-    imagePromptModifier: "Style: Manga, black and white ink illustration, screentones, sharp lineart, high contrast, dramatic camera angles, anime aesthetic."
+    imagePromptModifier: "Style: Manga page, black and white ink illustration, screentones, sharp lineart, high contrast, dramatic camera angles, anime aesthetic, speed lines, full page layout."
   },
   western_hero: {
     id: 'western_hero',
@@ -19,7 +19,7 @@ export const COMIC_STYLES: Record<ComicStyleId, PublicationStyle> = {
     description: 'Full color, muscular anatomy, cinematic lighting, bold outlines.',
     visualPreviewColor: 'bg-blue-600',
     systemInstruction: `VISUAL STYLE: Vibrant colors, dynamic action, muscular figures, cinematic "widescreen" panels.\nLAYOUT: Standard western grid, clean gutters.`,
-    imagePromptModifier: "Style: Modern American superhero comic, vibrant digital coloring, cel shading, dynamic action pose, detailed backgrounds, bold ink lines."
+    imagePromptModifier: "Style: Modern American superhero comic page, vibrant digital coloring, cel shading, dynamic action pose, detailed backgrounds, bold ink lines, cinematic paneling."
   },
   noir: {
     id: 'noir',
@@ -27,7 +27,7 @@ export const COMIC_STYLES: Record<ComicStyleId, PublicationStyle> = {
     description: 'High contrast, shadows, muted palette, gritty atmosphere.',
     visualPreviewColor: 'bg-stone-700',
     systemInstruction: `VISUAL STYLE: Chiaroscuro lighting, heavy shadows, muted/sepia tones, gritty texture.\nLAYOUT: Cinematic, sparse, focus on atmosphere.`,
-    imagePromptModifier: "Style: Noir graphic novel, high contrast chiaroscuro lighting, Frank Miller aesthetic, heavy shadows, gritty texture, muted color palette, cinematic."
+    imagePromptModifier: "Style: Noir graphic novel page, high contrast chiaroscuro lighting, Frank Miller aesthetic, heavy shadows, gritty texture, muted color palette, cinematic composition."
   },
   sunday_strip: {
     id: 'sunday_strip',
@@ -35,7 +35,7 @@ export const COMIC_STYLES: Record<ComicStyleId, PublicationStyle> = {
     description: 'Playful, flat colors, simple shapes, clear readability.',
     visualPreviewColor: 'bg-yellow-400',
     systemInstruction: `VISUAL STYLE: Flat colors, clear outlines, simple character designs, bright lighting.\nLAYOUT: Horizontal strips, steady rhythm.`,
-    imagePromptModifier: "Style: Classic Sunday newspaper comic strip, flat colors, clear black outlines, simple charming character design, bright and cheerful."
+    imagePromptModifier: "Style: Classic Sunday newspaper comic strip page, flat colors, clear black outlines, simple charming character design, bright and cheerful, 3-4 panel layout."
   }
 };
 
@@ -43,9 +43,9 @@ export const getComicStyleById = (id: ComicStyleId): PublicationStyle => {
   return COMIC_STYLES[id] || COMIC_STYLES.western_hero;
 };
 
-// --- SCHEMA ---
+// --- SCHEMAS ---
 
-export const COMIC_SCHEMA = {
+export const COMIC_BLUEPRINT_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     metadata: {
@@ -53,35 +53,20 @@ export const COMIC_SCHEMA = {
       properties: {
         title: { type: Type.STRING },
         genre_mood: { type: Type.STRING },
-        estimated_page_count: { type: Type.INTEGER },
         narrative_type: { 
           type: Type.STRING, 
           enum: ["short_story", "vignette", "slice_of_life", "conceptual", "experimental", "serialized_chapter"] 
         }
       },
-      required: ["title", "genre_mood", "estimated_page_count", "narrative_type"]
+      required: ["title", "genre_mood", "narrative_type"]
     },
     visual_style: {
       type: Type.OBJECT,
       properties: {
         art_style: { type: Type.STRING },
-        line_quality: { type: Type.STRING, enum: ["clean", "sketchy", "heavy", "delicate", "expressive"] },
-        color_logic: { type: Type.STRING, enum: ["monochrome", "limited_palette", "full_color", "symbolic_color"] },
-        panel_density: { type: Type.STRING, enum: ["sparse", "cinematic", "dense", "chaotic"] },
-        emotional_register: { type: Type.STRING, enum: ["playful", "dramatic", "melancholic", "absurd", "quiet", "intense"] },
         style_locked: { type: Type.BOOLEAN }
       },
-      required: ["art_style", "line_quality", "color_logic", "panel_density", "emotional_register", "style_locked"]
-    },
-    narrative: {
-      type: Type.OBJECT,
-      properties: {
-        premise: { type: Type.STRING },
-        beginning: { type: Type.STRING },
-        progression: { type: Type.STRING },
-        ending: { type: Type.STRING }
-      },
-      required: ["premise", "beginning", "progression", "ending"]
+      required: ["art_style", "style_locked"]
     },
     pages: {
       type: Type.ARRAY,
@@ -90,57 +75,73 @@ export const COMIC_SCHEMA = {
         properties: {
           page_number: { type: Type.INTEGER },
           page_purpose: { type: Type.STRING },
-          panel_count: { type: Type.INTEGER },
-          panels: {
-            type: Type.ARRAY,
-            items: {
-               type: Type.OBJECT,
-               properties: {
-                 panel_number: { type: Type.INTEGER },
-                 description: { type: Type.STRING },
-                 framing: { type: Type.STRING, enum: ["close_up", "medium", "wide", "overhead", "abstract"] },
-                 characters: { type: Type.ARRAY, items: { type: Type.STRING } },
-                 action: { type: Type.STRING },
-                 dialogue: { type: Type.STRING },
-                 caption: { type: Type.STRING },
-                 emotional_beat: { type: Type.STRING }
-               },
-               required: ["panel_number", "description", "framing", "action", "emotional_beat"]
-            }
-          },
-          layout_notes: {
-            type: Type.OBJECT,
-            properties: {
-              panel_flow: { type: Type.STRING, enum: ["left_to_right", "vertical_emphasis", "irregular", "experimental"] },
-              negative_space_usage: { type: Type.STRING, enum: ["minimal", "moderate", "heavy"] },
-              rhythm: { type: Type.STRING, enum: ["fast", "slow", "suspended"] }
-            },
-            required: ["panel_flow", "negative_space_usage", "rhythm"]
-          },
-          transition_logic: { type: Type.STRING }
+          panel_count: { type: Type.INTEGER }
         },
-        required: ["page_number", "page_purpose", "panel_count", "panels", "layout_notes", "transition_logic"]
+        required: ["page_number", "page_purpose", "panel_count"]
       }
     }
   },
-  required: ["metadata", "visual_style", "narrative", "pages"]
+  required: ["metadata", "visual_style", "pages"]
 };
 
-// --- SYSTEM PROMPT ---
+export const COMIC_PAGE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    panels: {
+      type: Type.ARRAY,
+      items: {
+         type: Type.OBJECT,
+         properties: {
+           panel_number: { type: Type.INTEGER },
+           description: { type: Type.STRING },
+           framing: { type: Type.STRING, enum: ["close_up", "medium", "wide", "overhead", "abstract"] },
+           action: { type: Type.STRING },
+           dialogue: { type: Type.STRING },
+           caption: { type: Type.STRING },
+           emotional_beat: { type: Type.STRING }
+         },
+         required: ["panel_number", "description", "framing", "action", "emotional_beat"]
+      }
+    },
+    layout_notes: {
+      type: Type.OBJECT,
+      properties: {
+        panel_flow: { type: Type.STRING },
+        negative_space_usage: { type: Type.STRING },
+        rhythm: { type: Type.STRING }
+      },
+      required: ["panel_flow", "negative_space_usage", "rhythm"]
+    }
+  },
+  required: ["panels", "layout_notes"]
+};
 
-export const getComicSystemPrompt = (styleId: ComicStyleId): string => {
+// --- SYSTEM PROMPTS ---
+
+export const getComicBlueprintSystemPrompt = (styleId: ComicStyleId): string => {
   const style = getComicStyleById(styleId);
-
   return buildSystemPrompt(
-    "AI Comic Book Editor & Layout Artist",
+    "Comic Series Architect",
     [
-      "Analyze the provided transcript/story.",
-      "Adapt it into a sequential art script (Comic Artifact).",
-      "Break the story down into pages, and pages into panels."
+      "Analyze the concept.",
+      "Create a page-by-page blueprint (pacing and structure).",
+      "Do NOT write the specific panel scripts yet."
     ],
     style,
-    `- **Visual Continuity**: Define a cohesive visual style.
-- **Pacing**: Use panel count to control rhythm.
-- **Descriptions**: Write highly detailed visual prompts for 'description' fields. Append this style token internally: "${style.description}"`
+    "Ensure the story fits the estimated page count."
+  );
+};
+
+export const getComicPageExpansionPrompt = (styleId: ComicStyleId, storyContext: string): string => {
+  const style = getComicStyleById(styleId);
+  return buildSystemPrompt(
+    "Comic Script Writer",
+    [
+      "Write the full script for ONE page based on the context.",
+      "Define panels, dialogue, and detailed visual descriptions.",
+      "The visual descriptions will be used to generate a single full-page image, so they must be cohesive."
+    ],
+    style,
+    `STORY CONTEXT:\n${storyContext}\n\nMake it visually dynamic.`
   );
 };

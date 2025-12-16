@@ -3,16 +3,23 @@ import { StorybookState, StorybookPage, StorybookArtifact, StorybookStyleId } fr
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
 import { generateMagazinePDF } from '../lib/pdf-service';
 import { useMedia } from '../hooks/use-media';
-import { STORYBOOK_STYLES, STORYBOOK_SCHEMA, getStorybookSystemPrompt, getStorybookStyleById } from '../prompts/storybook';
+import { 
+  STORYBOOK_STYLES, 
+  STORYBOOK_BLUEPRINT_SCHEMA, 
+  STORYBOOK_PAGE_SCHEMA,
+  getStorybookBlueprintSystemPrompt, 
+  getStorybookPageExpansionPrompt,
+  getStorybookStyleById 
+} from '../prompts/storybook';
 import { Button } from './ui/Button';
 import { StorybookPageRenderer } from './storybook/StorybookPageRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette } from 'lucide-react';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, RefreshCw, Layers } from 'lucide-react';
 
 const STEPS = [
   { id: 1, title: 'Concept', icon: FileText, desc: 'Story idea' },
   { id: 2, title: 'Art Style', icon: Palette, desc: 'Visual theme' },
   { id: 3, title: 'Reference', icon: ImageIcon, desc: 'Characters' },
-  { id: 4, title: 'Publish', icon: LayoutTemplate, desc: 'Generate book' },
+  { id: 4, title: 'Publish', icon: LayoutTemplate, desc: 'Book Builder' },
 ];
 
 export const StorybookGenerator: React.FC = () => {
@@ -27,13 +34,18 @@ export const StorybookGenerator: React.FC = () => {
   });
   const [isExporting, setIsExporting] = useState(false);
   
+  // Interactive State
+  const [activePageIndex, setActivePageIndex] = useState(0);
+  const [isGeneratingPage, setIsGeneratingPage] = useState(false);
+
   const { media, fileInputRef, handleFileChange, removeMedia, triggerUpload } = useMedia(true);
 
   React.useEffect(() => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
 
-  const handleGenerate = async () => {
+  // STEP 1: BLUEPRINT
+  const handleGenerateBlueprint = async () => {
     if (!state.transcript.trim()) {
       setState(prev => ({ ...prev, error: "Please enter a story concept." }));
       return;
@@ -42,19 +54,21 @@ export const StorybookGenerator: React.FC = () => {
     setState(prev => ({ ...prev, isGeneratingPlan: true, error: null, layout: null }));
 
     try {
-      const systemPrompt = getStorybookSystemPrompt(state.selectedStyleId);
+      const systemPrompt = getStorybookBlueprintSystemPrompt(state.selectedStyleId);
 
       const artifact = await generateStructuredLayout<StorybookArtifact>(
         state.transcript, 
         state.images, 
         systemPrompt, 
-        STORYBOOK_SCHEMA,
+        STORYBOOK_BLUEPRINT_SCHEMA,
         "STORY CONCEPT"
       );
       
-      const pagesWithStatus = artifact.pages.map(p => ({
-        ...p,
-        isGeneratingImage: true 
+      const pagesWithStatus = (artifact.pages || []).map(page => ({
+        ...page,
+        text: '',
+        illustration_description: '',
+        isGeneratingImage: false 
       }));
 
       setState(prev => ({ 
@@ -64,13 +78,10 @@ export const StorybookGenerator: React.FC = () => {
       }));
       
       setStep(4);
-
-      // Trigger asset generation
-      pagesWithStatus.forEach((page, index) => {
-        generatePageAsset(page, index);
-      });
+      setActivePageIndex(0);
 
     } catch (err) {
+      console.error(err);
       setState(prev => ({ 
         ...prev, 
         isGeneratingPlan: false, 
@@ -79,42 +90,78 @@ export const StorybookGenerator: React.FC = () => {
     }
   };
 
-  const generatePageAsset = async (page: StorybookPage, index: number) => {
+  // STEP 2: BUILD PAGE
+  const handleGeneratePage = async (pIdx: number) => {
+    if (!state.layout) return;
+    setIsGeneratingPage(true);
+    const page = state.layout.pages[pIdx];
+
     try {
+      const bookContext = `
+        Title: ${state.layout.metadata.title}
+        Age: ${state.layout.metadata.age_range}
+        Theme: ${state.layout.metadata.theme}
+        Page: ${page.page_number} - ${page.page_purpose}
+      `;
+
+      const systemPrompt = getStorybookPageExpansionPrompt(state.selectedStyleId, bookContext);
+
+      // 1. Content
+      const content = await generateStructuredLayout<Partial<StorybookPage>>(
+        `Write content for page ${page.page_number}`,
+        [],
+        systemPrompt,
+        STORYBOOK_PAGE_SCHEMA,
+        "PAGE REQUEST"
+      );
+
+      // 2. Image Prompt (Full Page)
       const style = getStorybookStyleById(state.selectedStyleId);
-      // Construct a safe prompt for children's content
-      const prompt = `${page.illustration_description}. Mood: ${page.emotional_beat}`;
-      
-      const assetUrl = await generateVisualAsset(prompt, style.imagePromptModifier, '1:1');
+      const visualPrompt = `Full page children's book illustration. ${content.illustration_description}. Text on page: "${content.text}". Mood: ${content.emotional_beat}.`;
 
       setState(prev => {
         if (!prev.layout) return prev;
         const newPages = [...prev.layout.pages];
-        newPages[index] = {
-          ...newPages[index],
+        newPages[pIdx] = {
+          ...newPages[pIdx],
+          ...content,
+          isGeneratingImage: true 
+        };
+        return { ...prev, layout: { ...prev.layout, pages: newPages } };
+      });
+
+      generatePageVisual(pIdx, visualPrompt, style.imagePromptModifier);
+
+    } catch (err) {
+       console.error(err);
+       setIsGeneratingPage(false);
+    }
+  };
+
+  const generatePageVisual = async (pIdx: number, prompt: string, styleModifier: string) => {
+    try {
+      const assetUrl = await generateVisualAsset(prompt, styleModifier, '1:1');
+      
+      setState(prev => {
+        if (!prev.layout) return prev;
+        const newPages = [...prev.layout.pages];
+        newPages[pIdx] = {
+          ...newPages[pIdx],
           generatedImageUrl: assetUrl,
           isGeneratingImage: false
         };
-        return {
-          ...prev,
-          layout: { ...prev.layout, pages: newPages }
-        };
+        return { ...prev, layout: { ...prev.layout, pages: newPages } };
       });
-
     } catch (error) {
-      console.error(`Failed to generate asset for page ${index + 1}`, error);
+      console.error(error);
       setState(prev => {
         if (!prev.layout) return prev;
         const newPages = [...prev.layout.pages];
-        newPages[index] = {
-          ...newPages[index],
-          isGeneratingImage: false,
-        };
-        return {
-          ...prev,
-          layout: { ...prev.layout, pages: newPages }
-        };
+        newPages[pIdx] = { ...newPages[pIdx], isGeneratingImage: false };
+        return { ...prev, layout: { ...prev.layout, pages: newPages } };
       });
+    } finally {
+      setIsGeneratingPage(false);
     }
   };
 
@@ -253,75 +300,162 @@ export const StorybookGenerator: React.FC = () => {
          <Button variant="secondary" onClick={() => setStep(2)}>
             <ArrowLeft className="w-4 h-4" /> Back
          </Button>
-         <Button onClick={handleGenerate} isLoading={state.isGeneratingPlan}>
-            <Sparkles className="w-4 h-4" /> Generate Book
+         <Button onClick={handleGenerateBlueprint} isLoading={state.isGeneratingPlan}>
+            <Sparkles className="w-4 h-4" /> Generate Blueprint
          </Button>
       </div>
     </div>
   );
 
-  const renderStep4 = () => (
-    <div className="max-w-6xl mx-auto animate-in zoom-in-95 duration-500">
-        
-        <div className="flex flex-col md:flex-row justify-between items-center mb-8 sticky top-5 z-40 bg-white/90 backdrop-blur-md p-4 rounded-xl border border-gray-100 shadow-lg">
-           <div className="mb-4 md:mb-0">
-              <h2 className="font-bold text-gray-900 text-lg">{state.layout?.metadata.title}</h2>
-              <p className="text-xs text-gray-500 uppercase tracking-widest">{state.layout?.metadata.theme} • {state.layout?.metadata.age_range} Years</p>
-           </div>
-           
-           <div className="flex gap-3">
-             <Button variant="outline" onClick={() => setStep(1)} className="text-xs h-10">
-                New Book
-             </Button>
-             <Button 
-                onClick={handleExportPDF} 
-                disabled={isExporting}
-                isLoading={isExporting}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white h-10 text-xs shadow-md"
-             >
-                <Download className="w-4 h-4" />
-                Export PDF
-             </Button>
-           </div>
-        </div>
+  const renderStep4 = () => {
+    if (!state.layout) return null;
+    const activePage = state.layout.pages[activePageIndex];
+    const isCompleted = !!activePage.text;
 
-        <div className="bg-gray-100 py-12 rounded-xl overflow-x-auto">
-           {state.layout?.pages.map(page => (
-             <StorybookPageRenderer 
-                key={page.page_number} 
-                page={page} 
-                metadata={state.layout!.metadata} 
-             />
-           ))}
-        </div>
+    return (
+      <div className="max-w-7xl mx-auto animate-in zoom-in-95 duration-500 h-[calc(100vh-140px)] flex gap-6">
+          
+          {/* SIDEBAR */}
+          <div className="w-72 shrink-0 bg-white rounded-xl shadow-lg border border-gray-100 flex flex-col overflow-hidden">
+             <div className="p-4 border-b border-gray-100 bg-indigo-50">
+                <h3 className="font-bold text-gray-900 text-lg">{state.layout.metadata.title}</h3>
+                <p className="text-xs text-indigo-600 uppercase tracking-widest">{state.layout.metadata.theme}</p>
+             </div>
+             
+             <div className="flex-1 overflow-y-auto p-2 space-y-1">
+               {state.layout.pages.map((page, pIdx) => {
+                 const isActive = pIdx === activePageIndex;
+                 return (
+                   <button
+                    key={pIdx}
+                    onClick={() => setActivePageIndex(pIdx)}
+                    className={`w-full text-left px-3 py-3 rounded-lg text-sm transition-all flex items-center justify-between group ${
+                      isActive 
+                        ? 'bg-indigo-600 text-white shadow-md' 
+                        : 'hover:bg-gray-100 text-gray-600'
+                    }`}
+                   >
+                     <span className="font-bold font-serif">Page {page.page_number}</span>
+                     {page.text ? (
+                       <CheckCircle2 className="w-4 h-4 text-indigo-300" />
+                     ) : (
+                       <span className="text-[10px] opacity-70 uppercase tracking-widest">{page.page_purpose}</span>
+                     )}
+                   </button>
+                 );
+               })}
+             </div>
 
-        <div className="text-center py-12 text-gray-400 text-sm font-serif italic">
-           The End
-        </div>
-    </div>
-  );
+             <div className="p-4 border-t border-gray-100 bg-gray-50">
+                <Button 
+                    onClick={handleExportPDF} 
+                    disabled={isExporting}
+                    isLoading={isExporting}
+                    className="w-full text-xs h-9 bg-indigo-600 hover:bg-indigo-700"
+                >
+                    <Download className="w-3 h-3" /> Export PDF
+                </Button>
+             </div>
+          </div>
+
+          {/* BUILDER */}
+          <div className="flex-1 flex flex-col gap-4 h-full">
+             
+             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                   <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded text-xs font-bold uppercase tracking-widest">
+                      Page {activePage.page_number}
+                   </span>
+                   <span className="font-bold text-gray-900 text-sm">{activePage.page_purpose}</span>
+                </div>
+
+                <div className="flex gap-2">
+                  {!isCompleted && !isGeneratingPage && (
+                    <Button 
+                      onClick={() => handleGeneratePage(activePageIndex)}
+                      className="bg-indigo-600 hover:bg-indigo-700 h-9 text-xs"
+                    >
+                      <Sparkles className="w-3 h-3" /> Paint Page
+                    </Button>
+                  )}
+                  
+                  {isGeneratingPage && (
+                    <div className="flex items-center gap-2 text-indigo-800 text-sm font-bold bg-indigo-50 px-4 py-2 rounded-lg animate-pulse">
+                       <RefreshCw className="w-4 h-4 animate-spin" />
+                       Painting...
+                    </div>
+                  )}
+
+                  {isCompleted && !isGeneratingPage && (
+                    <>
+                      <Button 
+                        variant="secondary"
+                        onClick={() => handleGeneratePage(activePageIndex)}
+                        className="h-9 text-xs"
+                      >
+                        <RefreshCw className="w-3 h-3" /> Repaint
+                      </Button>
+                    </>
+                  )}
+                </div>
+             </div>
+
+             <div className="flex-1 overflow-y-auto bg-gray-100 rounded-xl p-8 flex justify-center border border-gray-200">
+                 {activePage ? (
+                    <div className={!isCompleted && !isGeneratingPage ? "opacity-50 grayscale blur-[1px] transition-all" : "transition-all"}>
+                        <StorybookPageRenderer 
+                          key={activePageIndex} 
+                          page={activePage} 
+                          metadata={state.layout.metadata} 
+                        />
+                    </div>
+                 ) : null}
+                 
+                 {!isCompleted && !isGeneratingPage && (
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
+                       <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 flex flex-col items-center max-w-sm">
+                          <div className="w-12 h-12 bg-indigo-50 rounded-full flex items-center justify-center mb-4">
+                             <Layers className="w-6 h-6 text-indigo-400" />
+                          </div>
+                          <h4 className="font-bold text-gray-900 font-serif text-xl mb-2">Blank Page</h4>
+                          <p className="text-sm text-gray-500 mb-6">Generate the illustration and story text as a unified artwork.</p>
+                          <Button 
+                            onClick={() => handleGeneratePage(activePageIndex)}
+                            className="bg-indigo-600 text-white w-full"
+                          >
+                            <Sparkles className="w-4 h-4" /> Create Art
+                          </Button>
+                       </div>
+                    </div>
+                 )}
+             </div>
+
+          </div>
+      </div>
+    );
+  };
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-full mx-auto px-6 h-full">
       {step < 4 && (
-        <div className="mb-12">
-            <div className="flex justify-between items-center relative">
+        <div className="max-w-6xl mx-auto mb-12">
+            <div className="flex justify-between items-center relative max-w-3xl mx-auto">
                 <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 -z-10" />
                 {STEPS.map((s) => {
                     const isActive = step === s.id;
                     const isCompleted = step > s.id;
                     return (
-                        <div key={s.id} className="flex flex-col items-center bg-transparent">
+                        <div key={s.id} className="flex flex-col items-center bg-transparent group cursor-default">
                             <div 
-                                className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
-                                    isActive ? 'bg-indigo-600 border-indigo-600 text-white scale-110' : 
-                                    isCompleted ? 'bg-green-500 border-green-500 text-white' : 
+                                className={`w-12 h-12 rounded-2xl flex items-center justify-center border-2 transition-all duration-500 shadow-sm ${
+                                    isActive ? 'bg-indigo-600 border-indigo-600 text-white scale-110 shadow-indigo-200' : 
+                                    isCompleted ? 'bg-emerald-500 border-emerald-500 text-white' : 
                                     'bg-white border-gray-300 text-gray-400'
                                 }`}
                             >
                                 {isCompleted ? <CheckCircle2 className="w-6 h-6" /> : <s.icon className="w-5 h-5" />}
                             </div>
-                            <span className={`mt-2 text-sm font-medium ${isActive ? 'text-gray-900' : 'text-gray-500'}`}>
+                            <span className={`mt-3 text-xs font-bold uppercase tracking-wider transition-colors ${isActive ? 'text-indigo-900' : 'text-gray-400'}`}>
                                 {s.title}
                             </span>
                         </div>
@@ -331,7 +465,7 @@ export const StorybookGenerator: React.FC = () => {
         </div>
       )}
 
-      <div className="min-h-[500px]">
+      <div className={step === 4 ? "h-full" : "min-h-[600px] mb-20 max-w-6xl mx-auto"}>
         {step === 1 && renderStep1()}
         {step === 2 && renderStep2()}
         {step === 3 && renderStep3()}

@@ -1,18 +1,25 @@
 import React, { useState } from 'react';
-import { ComicState, ComicPage, ComicPanel, ComicArtifact, ComicStyleId } from '../types';
+import { ComicState, ComicPage, ComicArtifact, ComicStyleId, ComicPanel } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
 import { generateMagazinePDF } from '../lib/pdf-service';
 import { useMedia } from '../hooks/use-media';
-import { COMIC_STYLES, COMIC_SCHEMA, getComicSystemPrompt, getComicStyleById } from '../prompts/comic';
+import { 
+  COMIC_STYLES, 
+  COMIC_BLUEPRINT_SCHEMA, 
+  COMIC_PAGE_SCHEMA,
+  getComicBlueprintSystemPrompt, 
+  getComicPageExpansionPrompt,
+  getComicStyleById 
+} from '../prompts/comic';
 import { Button } from './ui/Button';
 import { ComicPageRenderer } from './comic/ComicPageRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette } from 'lucide-react';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Layers, RefreshCw, Lock, ChevronRight } from 'lucide-react';
 
 const STEPS = [
   { id: 1, title: 'Script', icon: FileText, desc: 'Story Input' },
   { id: 2, title: 'Style', icon: Palette, desc: 'Art Direction' },
   { id: 3, title: 'Reference', icon: ImageIcon, desc: 'Character/Setting' },
-  { id: 4, title: 'Inking', icon: LayoutTemplate, desc: 'Production' },
+  { id: 4, title: 'Production', icon: LayoutTemplate, desc: 'Builder' },
 ];
 
 export const ComicGenerator: React.FC = () => {
@@ -27,14 +34,18 @@ export const ComicGenerator: React.FC = () => {
   });
   const [isExporting, setIsExporting] = useState(false);
   
+  // Interactive Generation State
+  const [activePageIndex, setActivePageIndex] = useState(0);
+  const [isGeneratingPage, setIsGeneratingPage] = useState(false);
+
   const { media, fileInputRef, handleFileChange, removeMedia, triggerUpload } = useMedia(true);
 
   React.useEffect(() => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
 
-  // PHASE 1: Generate the Comic Script & Layout
-  const handleGeneratePlan = async () => {
+  // STEP 1: BLUEPRINT
+  const handleGenerateBlueprint = async () => {
     if (!state.transcript.trim()) {
       setState(prev => ({ ...prev, error: "Please enter a story or transcript." }));
       return;
@@ -43,20 +54,21 @@ export const ComicGenerator: React.FC = () => {
     setState(prev => ({ ...prev, isGeneratingPlan: true, error: null, layout: null }));
 
     try {
-      const systemPrompt = getComicSystemPrompt(state.selectedStyleId);
+      const systemPrompt = getComicBlueprintSystemPrompt(state.selectedStyleId);
       
       const artifact = await generateStructuredLayout<ComicArtifact>(
         state.transcript, 
         state.images, 
         systemPrompt, 
-        COMIC_SCHEMA, 
+        COMIC_BLUEPRINT_SCHEMA, 
         "STORY SCRIPT"
       );
       
-      // Mark all panels as pending generation
-      const pagesWithStatus = artifact.pages.map(page => ({
+      // Initialize pages with empty panels
+      const pagesWithStatus = (artifact.pages || []).map(page => ({
         ...page,
-        panels: page.panels.map(panel => ({ ...panel, isGenerating: true }))
+        panels: [],
+        layout_notes: { panel_flow: 'standard', negative_space_usage: 'none', rhythm: 'normal' }
       }));
 
       setState(prev => ({ 
@@ -66,11 +78,10 @@ export const ComicGenerator: React.FC = () => {
       }));
       
       setStep(4);
-
-      // PHASE 2: Trigger Asset Generation for ALL panels
-      generateAllPanels(pagesWithStatus);
+      setActivePageIndex(0);
 
     } catch (err) {
+      console.error("Blueprint Error:", err);
       setState(prev => ({ 
         ...prev, 
         isGeneratingPlan: false, 
@@ -79,54 +90,91 @@ export const ComicGenerator: React.FC = () => {
     }
   };
 
-  const generateAllPanels = async (pages: ComicPage[]) => {
-    for (let i = 0; i < pages.length; i++) {
-      const page = pages[i];
-      for (let j = 0; j < page.panels.length; j++) {
-        const panel = page.panels[j];
-        await generateSinglePanel(i, j, panel);
-      }
+  // STEP 2: BUILD PAGE (Content + Image Render)
+  const handleGeneratePage = async (pIdx: number) => {
+    if (!state.layout) return;
+    
+    setIsGeneratingPage(true);
+    const page = state.layout.pages[pIdx];
+
+    try {
+      // 1. Context
+      const storyContext = `
+        Comic: ${state.layout.metadata.title}
+        Genre: ${state.layout.metadata.genre_mood}
+        Page: ${page.page_number} - ${page.page_purpose}
+        Panel Count: ${page.panel_count}
+      `;
+
+      const systemPrompt = getComicPageExpansionPrompt(state.selectedStyleId, storyContext);
+
+      // 2. Generate Content (Script)
+      const content = await generateStructuredLayout<Partial<ComicPage>>(
+        `Write script for page ${page.page_number}.`, 
+        [], 
+        systemPrompt, 
+        COMIC_PAGE_SCHEMA,
+        "PAGE SCRIPT REQUEST"
+      );
+
+      // 3. Trigger Full Page Image Generation
+      // We construct a rich prompt describing the whole page layout
+      const style = getComicStyleById(state.selectedStyleId);
+      
+      // Flatten the panel descriptions into one cohesive visual prompt
+      const panelsDesc = content.panels?.map(p => 
+        `Panel ${p.panel_number}: ${p.description} (Action: ${p.action}, Text: "${p.dialogue}")`
+      ).join('; ');
+      
+      const visualPrompt = `Full comic book page layout. ${panelsDesc}. Layout style: ${content.layout_notes?.panel_flow}.`;
+
+      // 4. Update State with Content + Loading Flag for Image
+      setState(prev => {
+        if (!prev.layout) return prev;
+        const newPages = [...prev.layout.pages];
+        newPages[pIdx] = {
+          ...newPages[pIdx],
+          ...content,
+          isGenerating: true // Using generic flag for image loading
+        };
+        return { ...prev, layout: { ...prev.layout, pages: newPages } };
+      });
+
+      // 5. Call Image Gen
+      generatePageVisual(pIdx, visualPrompt, style.imagePromptModifier);
+
+    } catch (err) {
+      console.error("Page Gen Error:", err);
+      setState(prev => ({...prev, error: "Failed to generate page content."}));
+      setIsGeneratingPage(false);
     }
   };
 
-  const generateSinglePanel = async (pageIndex: number, panelIndex: number, panel: ComicPanel) => {
+  const generatePageVisual = async (pIdx: number, prompt: string, styleModifier: string) => {
     try {
-      const style = getComicStyleById(state.selectedStyleId);
-      
-      const assetUrl = await generateVisualAsset(
-        panel.description,
-        style.imagePromptModifier,
-        '1:1'
-      );
+      // Requesting '3:4' aspect ratio for a full comic page
+      const assetUrl = await generateVisualAsset(prompt, styleModifier, '3:4');
 
       setState(prev => {
         if (!prev.layout) return prev;
         const newPages = [...prev.layout.pages];
-        const newPanels = [...newPages[pageIndex].panels];
-        
-        newPanels[panelIndex] = {
-          ...newPanels[panelIndex],
+        newPages[pIdx] = {
+          ...newPages[pIdx],
           generatedImageUrl: assetUrl,
           isGenerating: false
         };
-        
-        newPages[pageIndex] = { ...newPages[pageIndex], panels: newPanels };
-        
-        return {
-          ...prev,
-          layout: { ...prev.layout, pages: newPages }
-        };
+        return { ...prev, layout: { ...prev.layout, pages: newPages } };
       });
     } catch (error) {
-      console.error(`Failed panel ${pageIndex}-${panelIndex}`, error);
+       console.error("Image Gen Error", error);
        setState(prev => {
         if (!prev.layout) return prev;
         const newPages = [...prev.layout.pages];
-        const newPanels = [...newPages[pageIndex].panels];
-        newPanels[panelIndex] = { ...newPanels[panelIndex], isGenerating: false };
-        newPages[pageIndex] = { ...newPages[pageIndex], panels: newPanels };
+        newPages[pIdx] = { ...newPages[pIdx], isGenerating: false };
         return { ...prev, layout: { ...prev.layout, pages: newPages } };
       });
+    } finally {
+      setIsGeneratingPage(false);
     }
   };
 
@@ -256,70 +304,163 @@ export const ComicGenerator: React.FC = () => {
          <Button variant="secondary" onClick={() => setStep(2)}>
             <ArrowLeft className="w-4 h-4" /> Back
          </Button>
-         <Button onClick={handleGeneratePlan} isLoading={state.isGeneratingPlan}>
-            <Sparkles className="w-4 h-4" /> Create Comic
+         <Button onClick={handleGenerateBlueprint} isLoading={state.isGeneratingPlan}>
+            <Sparkles className="w-4 h-4" /> Create Blueprint
          </Button>
       </div>
     </div>
   );
 
-  const renderStep4 = () => (
-    <div className="max-w-6xl mx-auto animate-in zoom-in-95 duration-500">
-        <div className="flex flex-col md:flex-row justify-between items-center mb-8 sticky top-5 z-40 bg-white/90 backdrop-blur-md p-4 rounded-xl border border-gray-100 shadow-lg">
-           <div className="mb-4 md:mb-0">
-              <h2 className="font-display font-bold text-gray-900 text-2xl tracking-wider">{state.layout?.metadata.title}</h2>
-              <p className="text-xs text-gray-500 font-comic uppercase">{state.layout?.metadata.genre_mood}</p>
-           </div>
-           
-           <div className="flex gap-3">
-             <Button variant="outline" onClick={() => setStep(1)} className="text-xs h-10">
-                New Comic
-             </Button>
-             <Button 
-                onClick={handleExportPDF} 
-                disabled={isExporting}
-                isLoading={isExporting}
-                className="bg-comic-900 text-white h-10 text-xs shadow-md"
-             >
-                <Download className="w-4 h-4" />
-                Export PDF
-             </Button>
-           </div>
-        </div>
+  const renderStep4 = () => {
+    if (!state.layout) return null;
+    const activePage = state.layout.pages[activePageIndex];
+    const isCompleted = activePage.panels?.length > 0;
 
-        <div className="bg-gray-200 py-12 rounded-xl overflow-x-auto">
-           {state.layout?.pages.map(page => (
-             <ComicPageRenderer 
-                key={page.page_number} 
-                page={page} 
-                metadata={state.layout!.metadata} 
-             />
-           ))}
-        </div>
-    </div>
-  );
+    return (
+      <div className="max-w-7xl mx-auto animate-in zoom-in-95 duration-500 h-[calc(100vh-140px)] flex gap-6">
+          
+          {/* SIDEBAR */}
+          <div className="w-72 shrink-0 bg-white rounded-xl shadow-lg border border-gray-100 flex flex-col overflow-hidden">
+             <div className="p-4 border-b border-gray-100 bg-comic-50">
+                <h3 className="font-display font-bold text-gray-900 tracking-wide">{state.layout.metadata.title}</h3>
+                <p className="text-xs text-gray-500 uppercase font-comic">{state.layout.metadata.genre_mood}</p>
+             </div>
+             
+             <div className="flex-1 overflow-y-auto p-2 space-y-1">
+               {state.layout.pages.map((page, pIdx) => {
+                 const isActive = pIdx === activePageIndex;
+                 const hasContent = page.panels?.length > 0;
+                 return (
+                   <button
+                    key={pIdx}
+                    onClick={() => setActivePageIndex(pIdx)}
+                    className={`w-full text-left px-3 py-3 rounded-lg text-sm transition-all flex items-center justify-between group ${
+                      isActive 
+                        ? 'bg-yellow-400 text-black border-2 border-black shadow-[2px_2px_0px_rgba(0,0,0,1)]' 
+                        : 'hover:bg-gray-100 text-gray-600 border-2 border-transparent'
+                    }`}
+                   >
+                     <span className="font-bold font-comic">Page {page.page_number}</span>
+                     {hasContent ? (
+                       <CheckCircle2 className="w-4 h-4" />
+                     ) : (
+                       <span className="text-[10px] opacity-50 uppercase">{page.page_purpose}</span>
+                     )}
+                   </button>
+                 );
+               })}
+             </div>
+
+             <div className="p-4 border-t border-gray-100 bg-gray-50">
+                <Button 
+                    onClick={handleExportPDF} 
+                    disabled={isExporting}
+                    isLoading={isExporting}
+                    className="w-full text-xs h-9 bg-comic-900 text-white"
+                >
+                    <Download className="w-3 h-3" /> Export PDF
+                </Button>
+             </div>
+          </div>
+
+          {/* BUILDER AREA */}
+          <div className="flex-1 flex flex-col gap-4 h-full">
+             
+             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                   <span className="bg-yellow-400 text-black px-2 py-1 rounded text-xs font-bold font-comic border border-black uppercase">
+                      Page {activePage.page_number}
+                   </span>
+                   <span className="font-medium text-gray-900 text-sm">{activePage.page_purpose}</span>
+                </div>
+
+                <div className="flex gap-2">
+                  {!isCompleted && !isGeneratingPage && (
+                    <Button 
+                      onClick={() => handleGeneratePage(activePageIndex)}
+                      className="bg-yellow-500 hover:bg-yellow-400 text-black border-2 border-black shadow-[2px_2px_0px_rgba(0,0,0,1)] h-9 text-xs"
+                    >
+                      <Sparkles className="w-3 h-3" /> Draw Page
+                    </Button>
+                  )}
+                  
+                  {isGeneratingPage && (
+                    <div className="flex items-center gap-2 text-yellow-600 text-sm font-bold bg-yellow-50 px-4 py-2 rounded-lg animate-pulse">
+                       <RefreshCw className="w-4 h-4 animate-spin" />
+                       Inking Page...
+                    </div>
+                  )}
+
+                  {isCompleted && !isGeneratingPage && (
+                    <>
+                      <Button 
+                        variant="secondary"
+                        onClick={() => handleGeneratePage(activePageIndex)}
+                        className="h-9 text-xs"
+                      >
+                        <RefreshCw className="w-3 h-3" /> Redraw
+                      </Button>
+                    </>
+                  )}
+                </div>
+             </div>
+
+             <div className="flex-1 overflow-y-auto bg-gray-200 rounded-xl p-8 flex justify-center border-4 border-black">
+                 {activePage ? (
+                    <div className={!isCompleted && !isGeneratingPage ? "opacity-50 grayscale blur-[1px] transition-all" : "transition-all"}>
+                        <ComicPageRenderer 
+                          key={activePageIndex} 
+                          page={activePage} 
+                          metadata={state.layout.metadata} 
+                        />
+                    </div>
+                 ) : null}
+                 
+                 {!isCompleted && !isGeneratingPage && (
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
+                       <div className="bg-white p-6 rounded-2xl shadow-[4px_4px_0px_rgba(0,0,0,1)] border-2 border-black flex flex-col items-center max-w-sm">
+                          <div className="w-12 h-12 bg-yellow-400 rounded-full flex items-center justify-center mb-4 border-2 border-black">
+                             <Layers className="w-6 h-6 text-black" />
+                          </div>
+                          <h4 className="font-bold text-black font-display text-xl mb-2">Blank Canvas</h4>
+                          <p className="text-sm text-gray-500 mb-6 font-comic">The script and artwork for this page haven't been created yet.</p>
+                          <Button 
+                            onClick={() => handleGeneratePage(activePageIndex)}
+                            className="bg-black text-white w-full font-comic"
+                          >
+                            <Sparkles className="w-4 h-4" /> Generate Art
+                          </Button>
+                       </div>
+                    </div>
+                 )}
+             </div>
+
+          </div>
+      </div>
+    );
+  };
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-full mx-auto px-6 h-full">
       {step < 4 && (
-        <div className="mb-12">
-            <div className="flex justify-between items-center relative">
+        <div className="max-w-6xl mx-auto mb-12">
+            <div className="flex justify-between items-center relative max-w-3xl mx-auto">
                 <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 -z-10" />
                 {STEPS.map((s) => {
                     const isActive = step === s.id;
                     const isCompleted = step > s.id;
                     return (
-                        <div key={s.id} className="flex flex-col items-center bg-transparent">
+                        <div key={s.id} className="flex flex-col items-center bg-transparent group cursor-default">
                             <div 
-                                className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
-                                    isActive ? 'bg-gray-900 border-gray-900 text-white scale-110' : 
-                                    isCompleted ? 'bg-yellow-500 border-yellow-500 text-white' : 
+                                className={`w-12 h-12 rounded-2xl flex items-center justify-center border-2 transition-all duration-500 shadow-sm ${
+                                    isActive ? 'bg-yellow-400 border-black text-black shadow-[2px_2px_0px_rgba(0,0,0,1)]' : 
+                                    isCompleted ? 'bg-black border-black text-white' : 
                                     'bg-white border-gray-300 text-gray-400'
                                 }`}
                             >
                                 {isCompleted ? <CheckCircle2 className="w-6 h-6" /> : <s.icon className="w-5 h-5" />}
                             </div>
-                            <span className={`mt-2 text-sm font-medium ${isActive ? 'text-gray-900' : 'text-gray-500'}`}>
+                            <span className={`mt-3 text-xs font-bold uppercase tracking-wider transition-colors ${isActive ? 'text-black' : 'text-gray-400'}`}>
                                 {s.title}
                             </span>
                         </div>
@@ -329,7 +470,7 @@ export const ComicGenerator: React.FC = () => {
         </div>
       )}
 
-      <div className="min-h-[500px]">
+      <div className={step === 4 ? "h-full" : "min-h-[600px] mb-20 max-w-6xl mx-auto"}>
         {step === 1 && renderStep1()}
         {step === 2 && renderStep2()}
         {step === 3 && renderStep3()}

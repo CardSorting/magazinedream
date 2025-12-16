@@ -1,3 +1,4 @@
+
 export enum AppMode {
   HOME = 'HOME',
   COMIC_GENERATOR = 'COMIC_GENERATOR',
@@ -109,6 +110,7 @@ export interface MagazinePage {
   page_type: string;
   title: string;
   main_content: string;
+  layout_description?: string;
   images: Array<{
     placement: string;
     image_reference: string;

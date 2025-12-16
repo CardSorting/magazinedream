@@ -3,16 +3,23 @@ import { MagazineState, MagazinePage, MagazineArtifact, MagazineStyleId } from '
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
 import { generateMagazinePDF } from '../lib/pdf-service';
 import { useMedia } from '../hooks/use-media';
-import { MAGAZINE_STYLES, MAGAZINE_SCHEMA, getMagazineSystemPrompt, getMagazineStyleById } from '../prompts/magazine';
+import { 
+  MAGAZINE_STYLES, 
+  MAGAZINE_BLUEPRINT_SCHEMA, 
+  MAGAZINE_PAGE_SCHEMA,
+  getMagazineBlueprintSystemPrompt, 
+  getMagazinePageExpansionPrompt,
+  getMagazineStyleById 
+} from '../prompts/magazine';
 import { Button } from './ui/Button';
 import { PageRenderer } from './magazine/PageRenderer';
-import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette } from 'lucide-react';
+import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette, Lock, RefreshCw, Layers } from 'lucide-react';
 
 const STEPS = [
-  { id: 1, title: 'The Narrative', icon: FileText, desc: 'Input source text' },
-  { id: 2, title: 'The Style', icon: Palette, desc: 'Editorial persona' },
-  { id: 3, title: 'The Visuals', icon: ImageIcon, desc: 'Upload imagery' },
-  { id: 4, title: 'Production', icon: LayoutTemplate, desc: 'Generate layout' },
+  { id: 1, title: 'Narrative', icon: FileText, desc: 'Content Source' },
+  { id: 2, title: 'Style', icon: Palette, desc: 'Editorial Voice' },
+  { id: 3, title: 'Visuals', icon: ImageIcon, desc: 'Imagery' },
+  { id: 4, title: 'Production', icon: LayoutTemplate, desc: 'Layout Builder' },
 ];
 
 export const MagazineGenerator: React.FC = () => {
@@ -26,6 +33,10 @@ export const MagazineGenerator: React.FC = () => {
     error: null,
   });
   const [isExporting, setIsExporting] = useState(false);
+
+  // Interactive State
+  const [activePageIndex, setActivePageIndex] = useState(0);
+  const [isGeneratingPage, setIsGeneratingPage] = useState(false);
   
   const { media, fileInputRef, handleFileChange, removeMedia, triggerUpload } = useMedia(true);
 
@@ -33,7 +44,8 @@ export const MagazineGenerator: React.FC = () => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
 
-  const handleGenerate = async () => {
+  // STEP 1: BLUEPRINT
+  const handleGenerateBlueprint = async () => {
     if (!state.transcript.trim()) {
       setState(prev => ({ ...prev, error: "Please enter a transcript." }));
       return;
@@ -42,20 +54,22 @@ export const MagazineGenerator: React.FC = () => {
     setState(prev => ({ ...prev, isGeneratingPlan: true, error: null, layout: null }));
 
     try {
-      const systemPrompt = getMagazineSystemPrompt(state.selectedStyleId);
+      const systemPrompt = getMagazineBlueprintSystemPrompt(state.selectedStyleId);
 
-      // Use Generic Layout Generator with Magazine types
       const artifact = await generateStructuredLayout<MagazineArtifact>(
         state.transcript, 
         state.images, 
         systemPrompt, 
-        MAGAZINE_SCHEMA,
+        MAGAZINE_BLUEPRINT_SCHEMA,
         "CONTENT SOURCE"
       );
       
-      const pagesWithStatus = artifact.pages.map(p => ({
-        ...p,
-        isGeneratingImage: true 
+      // Initialize pages with empty content
+      const pagesWithStatus = (artifact.pages || []).map(page => ({
+        ...page,
+        main_content: '',
+        images: [],
+        isGeneratingImage: false 
       }));
 
       setState(prev => ({ 
@@ -64,12 +78,8 @@ export const MagazineGenerator: React.FC = () => {
         isGeneratingPlan: false 
       }));
       
-      setStep(5);
-
-      // Trigger asset generation
-      pagesWithStatus.forEach((page, index) => {
-        generatePageAsset(page, index);
-      });
+      setStep(4);
+      setActivePageIndex(0);
 
     } catch (err) {
       setState(prev => ({ 
@@ -80,42 +90,80 @@ export const MagazineGenerator: React.FC = () => {
     }
   };
 
-  const generatePageAsset = async (page: MagazinePage, index: number) => {
-    try {
-      const style = getMagazineStyleById(state.selectedStyleId);
-      const prompt = page.images[0]?.image_reference || `Artistic editorial image for ${page.title}`;
-      
-      // Use Generic Asset Generator
-      const assetUrl = await generateVisualAsset(prompt, style.imagePromptModifier, '3:4');
+  // STEP 2: BUILD PAGE
+  const handleGeneratePage = async (pIdx: number) => {
+    if (!state.layout) return;
+    setIsGeneratingPage(true);
+    const page = state.layout.pages[pIdx];
 
+    try {
+      const issueContext = `
+        Magazine: ${state.layout.metadata.title}
+        Tagline: ${state.layout.metadata.tagline}
+        Page: ${page.page_number} - ${page.page_type}
+        Title: ${page.title}
+      `;
+
+      const systemPrompt = getMagazinePageExpansionPrompt(state.selectedStyleId, issueContext);
+
+      // 1. Generate Content
+      const content = await generateStructuredLayout<Partial<MagazinePage>>(
+        `Create content and layout description for page ${page.page_number}`,
+        [],
+        systemPrompt,
+        MAGAZINE_PAGE_SCHEMA,
+        "PAGE REQUEST"
+      );
+
+      // 2. Generate Full Page Image
+      // Construct a prompt that asks for the final rendered look
+      const style = getMagazineStyleById(state.selectedStyleId);
+      const visualPrompt = `Full page magazine layout for '${content.title}'. Type: ${page.page_type}. ${content.layout_description || ''}. Title text: "${content.title}".`;
+      
       setState(prev => {
         if (!prev.layout) return prev;
         const newPages = [...prev.layout.pages];
-        newPages[index] = {
-          ...newPages[index],
+        newPages[pIdx] = {
+          ...newPages[pIdx],
+          ...content,
+          isGeneratingImage: true 
+        };
+        return { ...prev, layout: { ...prev.layout, pages: newPages } };
+      });
+
+      generatePageVisual(pIdx, visualPrompt, style.imagePromptModifier);
+
+    } catch (err) {
+       console.error(err);
+       setState(prev => ({...prev, error: "Page generation failed"}));
+       setIsGeneratingPage(false);
+    }
+  };
+
+  const generatePageVisual = async (pIdx: number, prompt: string, styleModifier: string) => {
+    try {
+      const assetUrl = await generateVisualAsset(prompt, styleModifier, '3:4');
+      
+      setState(prev => {
+        if (!prev.layout) return prev;
+        const newPages = [...prev.layout.pages];
+        newPages[pIdx] = {
+          ...newPages[pIdx],
           generatedImageUrl: assetUrl,
           isGeneratingImage: false
         };
-        return {
-          ...prev,
-          layout: { ...prev.layout, pages: newPages }
-        };
+        return { ...prev, layout: { ...prev.layout, pages: newPages } };
       });
-
     } catch (error) {
-      console.error(`Failed to generate asset for page ${index + 1}`, error);
+      console.error(error);
       setState(prev => {
         if (!prev.layout) return prev;
         const newPages = [...prev.layout.pages];
-        newPages[index] = {
-          ...newPages[index],
-          isGeneratingImage: false,
-        };
-        return {
-          ...prev,
-          layout: { ...prev.layout, pages: newPages }
-        };
+        newPages[pIdx] = { ...newPages[pIdx], isGeneratingImage: false };
+        return { ...prev, layout: { ...prev.layout, pages: newPages } };
       });
+    } finally {
+      setIsGeneratingPage(false);
     }
   };
 
@@ -136,15 +184,6 @@ export const MagazineGenerator: React.FC = () => {
     }
   };
 
-  const goNext = () => {
-    if (step === 1 && !state.transcript.trim()) return;
-    setStep(prev => Math.min(prev + 1, 5));
-  };
-
-  const goBack = () => {
-    setStep(prev => Math.max(prev - 1, 1));
-  };
-
   // --- RENDERERS ---
 
   const renderStep1 = () => (
@@ -163,7 +202,7 @@ export const MagazineGenerator: React.FC = () => {
         onChange={(e) => setState(prev => ({ ...prev, transcript: e.target.value }))}
       />
       <div className="flex justify-end mt-6">
-         <Button onClick={goNext} disabled={!state.transcript.trim()}>
+         <Button onClick={() => setStep(2)} disabled={!state.transcript.trim()}>
             Next: Style <ArrowRight className="w-4 h-4" />
          </Button>
       </div>
@@ -199,10 +238,10 @@ export const MagazineGenerator: React.FC = () => {
       </div>
 
       <div className="flex justify-between mt-8">
-         <Button variant="secondary" onClick={goBack}>
+         <Button variant="secondary" onClick={() => setStep(1)}>
             <ArrowLeft className="w-4 h-4" /> Back
          </Button>
-         <Button onClick={goNext}>
+         <Button onClick={() => setStep(3)}>
             Next: Visuals <ArrowRight className="w-4 h-4" />
          </Button>
       </div>
@@ -248,7 +287,6 @@ export const MagazineGenerator: React.FC = () => {
           {state.images.map((img, idx) => (
             <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden shadow-sm">
               <img src={img.previewUrl} alt="upload" className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
               <button
                 onClick={() => removeMedia(idx)}
                 className="absolute top-2 right-2 bg-white text-red-500 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-red-50"
@@ -257,128 +295,169 @@ export const MagazineGenerator: React.FC = () => {
               </button>
             </div>
           ))}
-          <div 
-            onClick={triggerUpload}
-            className="aspect-square rounded-lg border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 cursor-pointer hover:bg-gray-50 hover:border-magazine-300 transition-all"
-          >
-             <Upload className="w-6 h-6 mb-1" />
-             <span className="text-xs font-medium">Add More</span>
-          </div>
         </div>
       )}
 
       <div className="flex justify-between mt-8">
-         <Button variant="secondary" onClick={goBack}>
+         <Button variant="secondary" onClick={() => setStep(2)}>
             <ArrowLeft className="w-4 h-4" /> Back
          </Button>
-         <Button onClick={goNext}>
-            Next: Production <ArrowRight className="w-4 h-4" />
+         <Button onClick={handleGenerateBlueprint} isLoading={state.isGeneratingPlan}>
+            <Sparkles className="w-4 h-4" /> Generate Blueprint
          </Button>
       </div>
     </div>
   );
 
-  const renderStep4 = () => (
-    <div className="bg-white p-8 rounded-xl shadow-sm border border-magazine-200 animate-in fade-in slide-in-from-right-4 duration-300">
-      <div className="max-w-2xl mx-auto text-center py-12">
-        <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
-           <LayoutTemplate className="w-10 h-10 text-gray-900" />
-        </div>
-        
-        <h2 className="text-3xl font-serif font-bold text-gray-900 mb-4">Ready to Publish?</h2>
-        <p className="text-gray-600 mb-8 max-w-md mx-auto">
-          We have your narrative and {state.images.length} visual assets. 
-          The AI will now adopt the <strong>"{MAGAZINE_STYLES[state.selectedStyleId].name}"</strong> persona to structure your magazine.
-        </p>
+  const renderStep4 = () => {
+    if (!state.layout) return null;
+    const activePage = state.layout.pages[activePageIndex];
+    const isCompleted = !!activePage.main_content;
 
-        {state.error && (
-            <div className="bg-red-50 text-red-600 p-4 rounded-lg mb-8 text-sm max-w-md mx-auto">
-              {state.error}
-            </div>
-        )}
+    return (
+      <div className="max-w-7xl mx-auto animate-in zoom-in-95 duration-500 h-[calc(100vh-140px)] flex gap-6">
+          
+          {/* SIDEBAR */}
+          <div className="w-72 shrink-0 bg-white rounded-xl shadow-lg border border-gray-100 flex flex-col overflow-hidden">
+             <div className="p-4 border-b border-gray-100 bg-gray-50">
+                <h3 className="font-serif font-bold text-gray-900">{state.layout.metadata.title}</h3>
+                <p className="text-xs text-gray-500 mt-1 uppercase tracking-wider">{state.layout.metadata.tagline}</p>
+             </div>
+             
+             <div className="flex-1 overflow-y-auto p-2 space-y-1">
+               {state.layout.pages.map((page, pIdx) => {
+                 const isActive = pIdx === activePageIndex;
+                 return (
+                   <button
+                    key={pIdx}
+                    onClick={() => setActivePageIndex(pIdx)}
+                    className={`w-full text-left px-3 py-3 rounded-lg text-sm transition-all flex items-center justify-between group ${
+                      isActive 
+                        ? 'bg-emerald-900 text-white shadow-md' 
+                        : 'hover:bg-gray-100 text-gray-600'
+                    }`}
+                   >
+                     <span className="font-bold font-serif">Page {page.page_number}</span>
+                     {page.main_content ? (
+                       <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                     ) : (
+                       <span className="text-[10px] opacity-70 uppercase tracking-widest">{page.page_type}</span>
+                     )}
+                   </button>
+                 );
+               })}
+             </div>
 
-        <div className="flex justify-center gap-4">
-           <Button variant="secondary" onClick={goBack}>
-              <ArrowLeft className="w-4 h-4" /> Review
-           </Button>
-           <Button 
-             onClick={handleGenerate} 
-             isLoading={state.isGeneratingPlan}
-             className="px-8"
-           >
-              <Sparkles className="w-4 h-4" /> Generate Magazine
-           </Button>
-        </div>
+             <div className="p-4 border-t border-gray-100 bg-gray-50">
+                <Button 
+                    onClick={handleExportPDF} 
+                    disabled={isExporting}
+                    isLoading={isExporting}
+                    className="w-full text-xs h-9 bg-gray-900"
+                >
+                    <Download className="w-3 h-3" /> Export Issue
+                </Button>
+             </div>
+          </div>
+
+          {/* BUILDER */}
+          <div className="flex-1 flex flex-col gap-4 h-full">
+             
+             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                   <span className="bg-emerald-100 text-emerald-800 px-2 py-1 rounded text-xs font-bold uppercase tracking-widest">
+                      {activePage.page_type}
+                   </span>
+                   <span className="font-bold text-gray-900 text-sm font-serif">{activePage.title || `Page ${activePage.page_number}`}</span>
+                </div>
+
+                <div className="flex gap-2">
+                  {!isCompleted && !isGeneratingPage && (
+                    <Button 
+                      onClick={() => handleGeneratePage(activePageIndex)}
+                      className="bg-emerald-900 hover:bg-emerald-800 h-9 text-xs"
+                    >
+                      <Sparkles className="w-3 h-3" /> Design Page
+                    </Button>
+                  )}
+                  
+                  {isGeneratingPage && (
+                    <div className="flex items-center gap-2 text-emerald-800 text-sm font-bold bg-emerald-50 px-4 py-2 rounded-lg animate-pulse">
+                       <RefreshCw className="w-4 h-4 animate-spin" />
+                       Typesetting...
+                    </div>
+                  )}
+
+                  {isCompleted && !isGeneratingPage && (
+                    <>
+                      <Button 
+                        variant="secondary"
+                        onClick={() => handleGeneratePage(activePageIndex)}
+                        className="h-9 text-xs"
+                      >
+                        <RefreshCw className="w-3 h-3" /> Redesign
+                      </Button>
+                    </>
+                  )}
+                </div>
+             </div>
+
+             <div className="flex-1 overflow-y-auto bg-gray-100 rounded-xl p-8 flex justify-center border border-gray-200">
+                 {activePage ? (
+                    <div className={!isCompleted && !isGeneratingPage ? "opacity-50 grayscale blur-[1px] transition-all" : "transition-all"}>
+                        <PageRenderer 
+                          key={activePageIndex} 
+                          page={activePage} 
+                          metadata={state.layout.metadata} 
+                        />
+                    </div>
+                 ) : null}
+                 
+                 {!isCompleted && !isGeneratingPage && (
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
+                       <div className="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 flex flex-col items-center max-w-sm">
+                          <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                             <Layers className="w-6 h-6 text-gray-500" />
+                          </div>
+                          <h4 className="font-bold text-gray-900 font-serif text-xl mb-2">Page Layout</h4>
+                          <p className="text-sm text-gray-500 mb-6">Generate the full spread, including typography and photography, as a single cohesive image.</p>
+                          <Button 
+                            onClick={() => handleGeneratePage(activePageIndex)}
+                            className="bg-gray-900 text-white w-full"
+                          >
+                            <Sparkles className="w-4 h-4" /> Create Spread
+                          </Button>
+                       </div>
+                    </div>
+                 )}
+             </div>
+
+          </div>
       </div>
-    </div>
-  );
-
-  const renderFinalView = () => (
-    <div className="max-w-6xl mx-auto animate-in zoom-in-95 duration-500">
-        
-        <div className="flex flex-col md:flex-row justify-between items-center mb-8 sticky top-5 z-40 bg-white/90 backdrop-blur-md p-4 rounded-xl border border-gray-100 shadow-lg">
-           <div className="mb-4 md:mb-0">
-              <h2 className="font-bold text-gray-900 text-lg">{state.layout?.metadata.title}</h2>
-              <p className="text-xs text-gray-500 uppercase tracking-widest">{state.layout?.metadata.tagline}</p>
-           </div>
-           
-           <div className="flex gap-3">
-             <Button variant="outline" onClick={() => setStep(1)} className="text-xs h-10">
-                New Issue
-             </Button>
-             <Button 
-                onClick={handleExportPDF} 
-                disabled={isExporting}
-                isLoading={isExporting}
-                className="bg-emerald-900 hover:bg-emerald-800 text-white h-10 text-xs shadow-md"
-             >
-                <Download className="w-4 h-4" />
-                Export KDP (PDF)
-             </Button>
-           </div>
-        </div>
-
-        <div className="bg-gray-100 py-12 rounded-xl overflow-x-auto">
-           {/* Delegate rendering to PageRenderer */}
-           {state.layout?.pages.map(page => (
-             <PageRenderer 
-                key={page.page_number} 
-                page={page} 
-                metadata={state.layout!.metadata} 
-             />
-           ))}
-        </div>
-
-        <div className="text-center py-12 text-gray-400 text-sm font-mono uppercase tracking-widest">
-           — End of Issue —
-        </div>
-    </div>
-  );
+    );
+  };
 
   return (
-    <div className="max-w-6xl mx-auto">
-      {/* STEPPER HEADER */}
-      {step < 5 && (
-        <div className="mb-12">
-            <div className="flex justify-between items-center relative">
-                {/* Connector Line */}
+    <div className="max-w-full mx-auto px-6 h-full">
+      {step < 4 && (
+        <div className="max-w-6xl mx-auto mb-12">
+            <div className="flex justify-between items-center relative max-w-3xl mx-auto">
                 <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 -z-10" />
-                
                 {STEPS.map((s) => {
                     const isActive = step === s.id;
                     const isCompleted = step > s.id;
                     return (
-                        <div key={s.id} className="flex flex-col items-center bg-transparent">
+                        <div key={s.id} className="flex flex-col items-center bg-transparent group cursor-default">
                             <div 
-                                className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
-                                    isActive ? 'bg-gray-900 border-gray-900 text-white scale-110' : 
+                                className={`w-12 h-12 rounded-2xl flex items-center justify-center border-2 transition-all duration-500 shadow-sm ${
+                                    isActive ? 'bg-gray-900 border-gray-900 text-white scale-110 shadow-gray-200' : 
                                     isCompleted ? 'bg-emerald-500 border-emerald-500 text-white' : 
                                     'bg-white border-gray-300 text-gray-400'
                                 }`}
                             >
                                 {isCompleted ? <CheckCircle2 className="w-6 h-6" /> : <s.icon className="w-5 h-5" />}
                             </div>
-                            <span className={`mt-2 text-sm font-medium ${isActive ? 'text-gray-900' : 'text-gray-500'}`}>
+                            <span className={`mt-3 text-xs font-bold uppercase tracking-wider transition-colors ${isActive ? 'text-gray-900' : 'text-gray-400'}`}>
                                 {s.title}
                             </span>
                         </div>
@@ -388,13 +467,11 @@ export const MagazineGenerator: React.FC = () => {
         </div>
       )}
 
-      {/* ACTIVE STEP CONTENT */}
-      <div className="min-h-[500px]">
+      <div className={step === 4 ? "h-full" : "min-h-[600px] mb-20 max-w-6xl mx-auto"}>
         {step === 1 && renderStep1()}
         {step === 2 && renderStep2()}
         {step === 3 && renderStep3()}
         {step === 4 && renderStep4()}
-        {step === 5 && renderFinalView()}
       </div>
     </div>
   );
