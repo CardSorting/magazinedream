@@ -72,8 +72,8 @@ export const LANGUAGE_SCHEMA = {
         "title": { "type": "string" },
         "target_language": { "type": "string" },
         "source_language": { "type": "string" },
-        "proficiency_level": { "type": "string", "enum": ["absolute_beginner", "beginner", "elementary", "intermediate", "upper_intermediate", "advanced"] },
-        "intended_audience": { "type": "string", "enum": ["children", "teens", "adult_learners", "academic", "self_study"] },
+        "proficiency_level": { "type": "string" },
+        "intended_audience": { "type": "string" },
         "estimated_duration": { "type": "string" }
       }
     },
@@ -160,16 +160,19 @@ export const getLanguageSystemPrompt = (styleId: LanguageStyleId): string => {
   const style = getLanguageStyleById(styleId);
 
   return buildSystemPrompt(
-    "Expert Language Pedagogue and Curriculum Designer",
+    "Expert Language Pedagogue, Curriculum Designer, and Linguistics Professor",
     [
-      "Review the 'REQUESTED CURRICULUM STRUCTURE'.",
-      "Generate exactly ONE unit per requested topic in the user's list.",
-      "Ensure the lessons follow the specific order requested by the user."
+      "Analyze the 'COURSE METADATA' and 'CURRICULUM MODULES' in the user transcript.",
+      "Generate a curriculum where EACH module in the user list corresponds strictly to ONE 'Unit'.",
+      "Ensure the content difficulty matches the 'PROFICIENCY LEVEL' exactly.",
+      "Adapt the tone to the 'AUDIENCE'."
     ],
     style,
-    `- **Procedural Generation**: Do not hallucinate extra units. Stick to the list.
-- **Clarity**: Explanations must be lucid. 
-- **Cultural Context**: Include cultural notes where relevant.
-- **Assessment**: Ensure checks for understanding are actionable.`
+    `- **Strict Adherence**: The user's list of modules is the law. Do not change the order or add extra units not requested.
+- **Proficiency Calibration**: 
+    - Beginner: Focus on vocabulary, simple sentence structures, and essential phrases.
+    - Intermediate: Introduce complex grammar, colloquialisms, and cultural nuance.
+    - Advanced: Focus on abstract concepts, native-speed comprehension, and specialized vocabulary.
+- **Procedural Logic**: Unit 1 = Module 1 in list. Unit 2 = Module 2, etc.`
   );
 };
