@@ -2,7 +2,9 @@ import React, { useRef, useState } from 'react';
 import { ImageAttachment, MagazineState, MagazinePage } from '../types';
 import { generateMagazinePlan, generateProAsset } from '../services/gemini';
 import { Button } from './ui/Button';
-import { Upload, FileText, Image as ImageIcon, X, ChevronLeft, ChevronRight, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Loader2 } from 'lucide-react';
+import { Upload, FileText, Image as ImageIcon, X, ChevronLeft, ChevronRight, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Loader2, Download, Printer } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
 
 const STEPS = [
   { id: 1, title: 'The Narrative', icon: FileText, desc: 'Input your source text' },
@@ -19,6 +21,7 @@ export const MagazineGenerator: React.FC = () => {
     layout: null,
     error: null,
   });
+  const [isExporting, setIsExporting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -106,11 +109,28 @@ export const MagazineGenerator: React.FC = () => {
   const generatePageAsset = async (page: MagazinePage, index: number) => {
     try {
       // Determine Aspect Ratio based on layout
-      let ratio: '3:4' | '16:9' | '4:3' = '3:4'; // default portrait
+      // Magazine standard is ~3:4 (Portrait)
+      // Spreads are ~16:9 (Landscape)
+      // We force 3:4 for almost everything to ensure vertical coverage for 17:22 pages
+      let ratio: '3:4' | '16:9' | '4:3' = '3:4'; 
+      
       if (page.type === 'spread' || page.layout === 'full-bleed') {
-        ratio = '16:9'; // Wider for spreads/impact
-      } else if (page.layout === 'inset') {
-        ratio = '4:3';
+        // If it's a spread, we might want wide, but if it's a single page full bleed, 
+        // it needs to be vertical 3:4 to cover the page.
+        // Let's assume 'spread' in our data model implies a double-page, which we render as one wide block?
+        // Actually, our rendering is page-by-page. So even a spread is usually split.
+        // However, to be safe and avoid square/landscape images on vertical pages, we default to 3:4.
+        
+        if (page.type === 'spread') {
+             ratio = '16:9';
+        } else {
+             ratio = '3:4';
+        }
+      } 
+      // For insets, 4:3 (landscape) or 3:4 (portrait) are both fine, 
+      // but let's stick to 3:4 to match the user's "vertical" expectation unless explicitly wide.
+      else if (page.layout === 'inset') {
+        ratio = '3:4'; 
       }
 
       // Generate using Nano Banana Pro
@@ -144,6 +164,44 @@ export const MagazineGenerator: React.FC = () => {
           layout: { ...prev.layout, pages: newPages }
         };
       });
+    }
+  };
+
+  const handleExportPDF = async () => {
+    setIsExporting(true);
+    try {
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'in',
+        format: [8.5, 11] // Standard US Letter (Matches 17:22 ratio)
+      });
+
+      const pages = document.querySelectorAll('.magazine-page');
+      
+      for (let i = 0; i < pages.length; i++) {
+        const pageElement = pages[i] as HTMLElement;
+        
+        // Use html2canvas to capture the visual fidelity
+        const canvas = await html2canvas(pageElement, {
+          scale: 2, // Higher scale for better quality
+          useCORS: true, // Allow cross-origin images (base64 works fine)
+          logging: false
+        });
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.9);
+        
+        if (i > 0) doc.addPage();
+        
+        // Add image to PDF filling the 8.5x11 page
+        doc.addImage(imgData, 'JPEG', 0, 0, 8.5, 11);
+      }
+
+      doc.save(`${state.layout?.title.replace(/\s+/g, '-').toLowerCase() || 'magazine'}-issue.pdf`);
+    } catch (error) {
+      console.error('PDF Generation failed', error);
+      alert('Failed to generate PDF. Please try again.');
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -297,103 +355,158 @@ export const MagazineGenerator: React.FC = () => {
     const isCover = page.type === 'cover';
     const isSplit = page.layout === 'split-half';
     const isFull = page.layout === 'full-bleed';
+    const isText = page.layout === 'text-only';
+    
+    // Determine the flex layout for the page content
+    let layoutClass = "flex flex-col";
+    if (isSplit) layoutClass = "grid grid-cols-2 h-full";
+    if (isText) layoutClass = "p-16 h-full";
+    if (isFull) layoutClass = "relative h-full";
+    if (isCover) layoutClass = "relative h-full flex flex-col justify-end p-12";
 
     return (
-      <div key={page.pageNumber} className="bg-white shadow-xl rounded-sm overflow-hidden mb-12 border border-gray-200 min-h-[800px] flex flex-col md:flex-row relative group">
+      <div key={page.pageNumber} className="w-full flex justify-center mb-16">
+        {/* Page Container - Enforced 17:22 Aspect Ratio (Matches US Letter 8.5x11) */}
+        {/* We use a fixed width for preview and calculate height based on 17/22 ratio (approx 0.77 width/height) */}
+        {/* Or we can use aspect-ratio css property if supported, fallback to padding hack or fixed dimensions */}
+        {/* 17:22 = 1:1.294. Let's use fixed dimensions for predictable PDF generation: 816px x 1056px (96dpi * 8.5x11) */}
         
-        {/* Folio */}
-        <div className="absolute top-4 right-4 z-20 text-[10px] font-mono tracking-widest text-gray-400">
-          P. {page.pageNumber.toString().padStart(2, '0')}
-        </div>
-
-        {/* --- VISUAL LAYER --- */}
-        <div className={`relative overflow-hidden bg-gray-100 ${
-          isCover ? 'w-full h-[600px] md:h-auto md:absolute md:inset-0' :
-          isFull ? 'w-full h-[400px] md:h-[500px]' :
-          isSplit ? 'md:w-1/2 min-h-[400px]' :
-          'w-full h-64 md:h-80' // inset
-        } ${isCover ? 'z-0' : 'z-0'}`}>
+        <div 
+          className="magazine-page bg-white shadow-xl overflow-hidden relative shrink-0" 
+          style={{ width: '816px', height: '1056px' }} // Standard web representation of US Letter
+        >
           
-          {page.generatedImageUrl ? (
-            <img 
-              src={page.generatedImageUrl} 
-              alt={page.imagePrompt}
-              className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
-            />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 p-8 text-center bg-gray-50">
-               {page.isGeneratingImage ? (
-                  <>
-                    <Loader2 className="w-8 h-8 animate-spin mb-3 text-emerald-600" />
-                    <span className="text-xs font-mono uppercase tracking-widest animate-pulse">Painting Pixels...</span>
-                  </>
-               ) : (
-                  <span className="text-xs font-mono">Image Generation Failed</span>
-               )}
-            </div>
-          )}
-          
-          {/* Cover Overlay Gradient */}
-          {isCover && <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />}
+          {/* Folio */}
+          <div className={`absolute top-8 right-8 z-30 text-[10px] font-mono tracking-widest ${isCover ? 'text-white/80' : 'text-gray-400'}`}>
+            {state.layout?.title} | P. {page.pageNumber.toString().padStart(2, '0')}
+          </div>
+
+          {/* PAGE CONTENT RENDERING */}
+          <div className="w-full h-full">
+            
+            {/* COVER LAYOUT */}
+            {isCover && (
+              <>
+                <div className="absolute inset-0 z-0">
+                  {page.generatedImageUrl ? (
+                    <img src={page.generatedImageUrl} className="w-full h-full object-cover" alt="Cover" />
+                  ) : <div className="w-full h-full bg-gray-100 animate-pulse" />}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
+                </div>
+                <div className="relative z-10 text-white">
+                  <h1 className="font-serif text-8xl font-bold uppercase tracking-tight mb-4 leading-none">{state.layout?.title}</h1>
+                  <div className="h-1 w-24 bg-emerald-500 mb-6"></div>
+                  <h2 className="font-sans text-xl tracking-[0.3em] font-light uppercase mb-8">{state.layout?.tagline}</h2>
+                  <div className="max-w-md">
+                     <p className="font-serif text-3xl leading-tight italic">{page.title}</p>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* SPLIT LAYOUT */}
+            {isSplit && (
+               <div className="grid grid-cols-2 h-full">
+                  <div className="relative h-full bg-gray-100">
+                    {page.generatedImageUrl ? (
+                       <img src={page.generatedImageUrl} className="w-full h-full object-cover" alt="Visual" />
+                    ) : <div className="w-full h-full bg-gray-100 flex items-center justify-center text-gray-300">Generating...</div>}
+                  </div>
+                  <div className="p-12 flex flex-col justify-center bg-white">
+                     <span className="text-emerald-700 font-bold text-xs uppercase tracking-widest mb-4">{page.subtitle || 'Feature'}</span>
+                     <h2 className="font-serif text-4xl font-bold text-gray-900 mb-6 leading-tight">{page.title}</h2>
+                     <div className="prose prose-sm font-serif text-gray-600 leading-relaxed whitespace-pre-line">
+                       {page.content}
+                     </div>
+                  </div>
+               </div>
+            )}
+
+            {/* FULL BLEED LAYOUT */}
+            {isFull && (
+              <div className="relative h-full">
+                 <div className="h-[60%] w-full relative bg-gray-100">
+                    {page.generatedImageUrl ? (
+                       <img src={page.generatedImageUrl} className="w-full h-full object-cover" alt="Visual" />
+                    ) : <div className="w-full h-full bg-gray-100" />}
+                 </div>
+                 <div className="h-[40%] p-12 bg-white flex flex-col">
+                    <h2 className="font-serif text-4xl font-bold text-gray-900 mb-4">{page.title}</h2>
+                    <div className="columns-2 gap-8 prose prose-sm font-serif text-gray-600 leading-relaxed h-full overflow-hidden">
+                       {page.content}
+                    </div>
+                 </div>
+              </div>
+            )}
+
+            {/* INSET/TEXT LAYOUT */}
+            {(page.layout === 'inset' || isText) && (
+               <div className="p-16 h-full flex flex-col bg-white">
+                  <h2 className="font-serif text-5xl font-bold text-gray-900 mb-8 border-b-4 border-gray-900 pb-4">{page.title}</h2>
+                  
+                  <div className="flex-1 flex gap-8">
+                     <div className="flex-1 text-lg font-serif leading-relaxed text-gray-700 whitespace-pre-line">
+                       {/* Drop cap logic */}
+                       <span className="float-left text-7xl font-bold font-serif leading-[0.8] mr-3 mt-[-4px] text-gray-900">
+                         {page.content.charAt(0)}
+                       </span>
+                       {page.content.substring(1)}
+                       
+                       {page.pullQuote && (
+                         <blockquote className="my-8 border-l-4 border-emerald-500 pl-6 italic text-2xl text-gray-800 font-serif leading-tight">
+                           "{page.pullQuote}"
+                         </blockquote>
+                       )}
+                     </div>
+                     
+                     {page.layout === 'inset' && (
+                       <div className="w-1/3 pt-4">
+                          <div className="aspect-[3/4] bg-gray-100 w-full mb-4">
+                            {page.generatedImageUrl && (
+                              <img src={page.generatedImageUrl} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all" alt="Detail" />
+                            )}
+                          </div>
+                          <p className="text-[10px] uppercase tracking-widest text-gray-400 border-t pt-2">
+                             Fig 1.1 — {page.imagePrompt.substring(0, 30)}...
+                          </p>
+                       </div>
+                     )}
+                  </div>
+               </div>
+            )}
+
+          </div>
         </div>
-
-        {/* --- CONTENT LAYER --- */}
-        <div className={`relative p-8 md:p-12 flex flex-col justify-center ${
-          isCover ? 'z-10 mt-auto h-full justify-end text-white w-full' : 
-          isFull ? 'bg-white' :
-          isSplit ? 'md:w-1/2 bg-white' :
-          'bg-white'
-        }`}>
-           {/* Section Divider */}
-           {!isCover && (
-             <div className="w-8 h-1 bg-gray-900 mb-6" />
-           )}
-
-           {page.subtitle && (
-             <span className={`text-xs font-bold uppercase tracking-[0.2em] mb-3 block ${isCover ? 'text-emerald-400' : 'text-emerald-700'}`}>
-               {page.subtitle}
-             </span>
-           )}
-           
-           <h2 className={`font-serif font-bold leading-tight mb-6 ${
-             isCover ? 'text-5xl md:text-7xl mb-4' : 'text-3xl md:text-4xl text-gray-900'
-           }`}>
-             {page.title}
-           </h2>
-
-           {page.content && (
-             <div className={`prose max-w-none leading-relaxed font-serif ${
-               isCover ? 'hidden' : 'text-gray-600 prose-p:mb-4'
-             }`}>
-               <p className="whitespace-pre-line">{page.content}</p>
-             </div>
-           )}
-
-           {page.pullQuote && !isCover && (
-             <blockquote className="mt-8 border-l-2 border-emerald-500 pl-6 italic text-xl font-serif text-gray-800">
-               "{page.pullQuote}"
-             </blockquote>
-           )}
-        </div>
-
       </div>
     );
   };
 
   const renderStep4 = () => (
-    <div className="max-w-4xl mx-auto animate-in zoom-in-95 duration-500">
+    <div className="max-w-6xl mx-auto animate-in zoom-in-95 duration-500">
         
-        <div className="flex justify-between items-center mb-8 sticky top-20 z-30 bg-white/90 backdrop-blur-sm p-4 rounded-lg border border-gray-100 shadow-sm">
-           <div>
+        <div className="flex flex-col md:flex-row justify-between items-center mb-8 sticky top-5 z-40 bg-white/90 backdrop-blur-md p-4 rounded-xl border border-gray-100 shadow-lg">
+           <div className="mb-4 md:mb-0">
               <h2 className="font-bold text-gray-900 text-lg">{state.layout?.title}</h2>
               <p className="text-xs text-gray-500 uppercase tracking-widest">{state.layout?.tagline}</p>
            </div>
-           <Button variant="secondary" onClick={() => setStep(1)} className="text-xs h-9">
-              Create New Issue
-           </Button>
+           
+           <div className="flex gap-3">
+             <Button variant="outline" onClick={() => setStep(1)} className="text-xs h-10">
+                New Issue
+             </Button>
+             <Button 
+                onClick={handleExportPDF} 
+                disabled={isExporting}
+                isLoading={isExporting}
+                className="bg-emerald-900 hover:bg-emerald-800 text-white h-10 text-xs shadow-md"
+             >
+                <Download className="w-4 h-4" />
+                Export KDP (PDF)
+             </Button>
+           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="bg-gray-100 py-12 rounded-xl overflow-x-auto">
            {state.layout?.pages.map(page => renderPage(page))}
         </div>
 
@@ -404,7 +517,7 @@ export const MagazineGenerator: React.FC = () => {
   );
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-6xl mx-auto">
       {/* STEPPER HEADER */}
       {step < 4 && (
         <div className="mb-12">
