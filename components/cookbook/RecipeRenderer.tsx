@@ -17,8 +17,8 @@ export const RecipeRenderer: React.FC<RecipeRendererProps> = ({ recipe, isGenera
         className="cookbook-page bg-white shadow-xl relative shrink-0 flex flex-col overflow-hidden" 
         style={{ width: `600px`, minHeight: `900px` }} 
       >
-        {/* Hero Image */}
-        <div className="h-[400px] w-full relative bg-gray-100 group">
+        {/* Hero Image - Height adjusted to 450px to match 4:3 aspect ratio with 600px width */}
+        <div className="h-[450px] w-full relative bg-gray-100 group">
            {imageUrl ? (
               <img src={imageUrl} className="w-full h-full object-cover" alt="Recipe" />
            ) : (

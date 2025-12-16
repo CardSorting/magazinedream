@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ImageAttachment } from '../types';
 import { processFileList } from '../lib/file-utils';
 

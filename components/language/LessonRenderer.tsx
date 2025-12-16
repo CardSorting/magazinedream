@@ -39,10 +39,10 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ lesson, unitTitl
            </div>
         </div>
 
-        {/* Visual Header */}
-        <div className="h-48 bg-gray-100 w-full relative border-b border-gray-200">
+        {/* Visual Header - Increased height to prevent 16:9 cropping */}
+        <div className="h-80 bg-gray-100 w-full relative border-b border-gray-200 group">
            {imageUrl ? (
-              <img src={imageUrl} className="w-full h-full object-cover" alt="Lesson Context" />
+              <img src={imageUrl} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" alt="Lesson Context" />
            ) : (
               <div className="w-full h-full flex items-center justify-center text-gray-400 bg-gray-50">
                  {lesson.isGeneratingImage ? (
