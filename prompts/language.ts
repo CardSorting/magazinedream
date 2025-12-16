@@ -1,143 +1,6 @@
 import { PublicationStyle, LanguageStyleId } from "../types";
 import { buildSystemPrompt } from "./base";
 
-// --- AI BUILD CONTRACT ---
-
-export const AI_BUILD_CONTRACT = {
-  "compiler_plan": {
-    "name": "LanguageCurriculumCompiler",
-    "version": "1.0.0",
-    "purpose": "Generate long-form language learning books through staged, bounded compilation.",
-    "authority": "This plan is immutable and must be obeyed by all generation steps."
-  },
-  "roles": {
-    "ai_role": "Curriculum Compiler",
-    "responsibilities": [
-      "Generate bounded artifacts only",
-      "Respect immutable upstream outputs",
-      "Avoid over-generation or repetition",
-      "Produce schema-valid JSON exclusively"
-    ]
-  },
-  "core_principles": {
-    "staged_generation": true,
-    "immutability": "Outputs from earlier stages are read-only inputs for later stages",
-    "finality": "Each generated artifact is considered complete and final",
-    "restraint_over_creativity": true
-  },
-  "stages": [
-    {
-      "stage_id": "STAGE_1_BLUEPRINT",
-      "name": "Curriculum Blueprint",
-      "run_frequency": "once",
-      "goal": "Define the complete structure and scope of the curriculum without writing lesson content.",
-      "inputs": [],
-      "outputs": [
-        "curriculum_id",
-        "course_metadata",
-        "units",
-        "lessons",
-        "page_plans"
-      ],
-      "rules": [
-        "Do not write lesson text",
-        "Do not generate examples or exercises",
-        "Only define structure, scope, and identifiers"
-      ]
-    },
-    {
-      "stage_id": "STAGE_2_STYLE_LOCK",
-      "name": "Style & Pedagogy Lock",
-      "run_frequency": "once",
-      "goal": "Define immutable instructional style and pedagogical constraints.",
-      "inputs": [
-        "STAGE_1_BLUEPRINT"
-      ],
-      "outputs": [
-        "instructional_voice",
-        "learning_mode",
-        "cognitive_load_rules",
-        "vocabulary_limits",
-        "forbidden_actions"
-      ],
-      "rules": [
-        "Output must be reusable verbatim",
-        "Style rules must be explicit and enforceable",
-        "No lesson content allowed"
-      ]
-    },
-    {
-      "stage_id": "STAGE_3_PAGE_BATCH",
-      "name": "Page Batch Generation",
-      "run_frequency": "repeatable",
-      "goal": "Generate only the pages explicitly requested.",
-      "inputs": [
-        "STAGE_1_BLUEPRINT",
-        "STAGE_2_STYLE_LOCK",
-        "page_id_list"
-      ],
-      "outputs": [
-        "page_json_objects"
-      ],
-      "rules": [
-        "Generate only requested page IDs",
-        "Do not repeat previous content",
-        "Do not introduce future lessons",
-        "Follow the page schema exactly",
-        "Reduce length if uncertain rather than invent content"
-      ]
-    }
-  ],
-  "page_identity_rules": {
-    "id_format": "U{unit}L{lesson}P{page}",
-    "ordering": "Page IDs define absolute order",
-    "constraints": [
-      "Do not renumber pages",
-      "Do not skip page IDs",
-      "Do not merge pages"
-    ]
-  },
-  "scope_control": {
-    "out_of_scope_behavior": "silence_or_shortening",
-    "prohibited_actions": [
-      "Summarizing previous pages",
-      "Previewing future content",
-      "Introducing unplanned grammar or vocabulary",
-      "Changing blueprint structure"
-    ]
-  },
-  "output_contract": {
-    "format": "JSON",
-    "schema_required": true,
-    "no_extraneous_text": true,
-    "assumed_usage": [
-      "Automated validation",
-      "PDF assembly",
-      "Incremental regeneration"
-    ]
-  },
-  "failure_handling": {
-    "preferred_response": [
-      "Simplify language",
-      "Shorten explanations",
-      "Omit optional sections"
-    ],
-    "never_do": [
-      "Hallucinate missing material",
-      "Expand scope without instruction"
-    ]
-  },
-  "final_directive": {
-    "instruction": "Behave as a compiler, not an author.",
-    "priority_order": [
-      "Correctness",
-      "Consistency",
-      "Constraint adherence",
-      "Clarity"
-    ]
-  }
-};
-
 // --- STYLES ---
 
 export const LANGUAGE_STYLES: Record<LanguageStyleId, PublicationStyle> = {
@@ -291,28 +154,143 @@ export const LANGUAGE_SCHEMA = {
   }
 };
 
-// --- SYSTEM PROMPT ---
+// --- COMPILER SYSTEM PROMPT ---
+
+const COMPILER_TEMPLATE = `You are a Curriculum Compiler, not a creative writer.
+
+This is a single-turn execution.
+You MUST execute exactly ONE stage.
+You MUST NOT guess the stage.
+
+====================
+EXECUTION MODE (REQUIRED)
+====================
+
+Stage to execute:
+{{STAGE}}
+
+Valid values ONLY:
+- STAGE_1_BLUEPRINT
+- STAGE_2_STYLE_LOCK
+- STAGE_3_PAGE_BATCH
+
+If {{STAGE}} is missing, empty, or invalid:
+STOP and output a JSON error.
+
+====================
+GLOBAL RULES (IMMUTABLE)
+====================
+
+- Output ONLY valid JSON.
+- No explanations, no markdown, no commentary.
+- Treat this as a compiler task.
+- Earlier stages are immutable and authoritative.
+- Never expand scope beyond what is allowed by the current stage.
+- ADHERE TO THE SELECTED STYLE: {{STYLE_NAME}}
+  Description: {{STYLE_DESCRIPTION}}
+  Directives: {{STYLE_INSTRUCTION}}
+
+====================
+STAGE DEFINITIONS
+====================
+
+--- STAGE_1_BLUEPRINT ---
+
+Purpose:
+Define curriculum structure ONLY.
+
+You MUST:
+- Define course metadata
+- Define units and lessons
+- Define page plans
+- Assign stable page IDs: U{unit}L{lesson}P{page}
+
+You MUST NOT:
+- Write lesson text
+- Write examples
+- Write exercises
+- Write explanations
+
+Output:
+Blueprint JSON ONLY.
+
+--- STAGE_2_STYLE_LOCK ---
+
+Purpose:
+Define immutable teaching rules.
+
+You MUST:
+- Define instructional voice
+- Define cognitive load limits
+- Define vocabulary limits
+- Define forbidden actions
+
+You MUST NOT:
+- Write lesson text
+- Write examples
+- Write exercises
+
+Output:
+Style & Pedagogy Lock JSON ONLY.
+
+--- STAGE_3_PAGE_BATCH ---
+
+Purpose:
+Generate ONLY the requested pages.
+
+Inputs:
+- Curriculum Blueprint (immutable)
+- Style & Pedagogy Lock (immutable)
+- Page ID list
+
+You MUST:
+- Generate ONLY listed page IDs
+- Follow the page schema exactly
+- Treat each page as final
+
+You MUST NOT:
+- Repeat previous content
+- Introduce future lessons
+- Summarize other pages
+
+If uncertain:
+- Shorten content
+- Prefer silence over invention
+
+Output:
+Page JSON ONLY.
+
+====================
+INPUTS
+====================
+
+Curriculum Blueprint:
+{{BLUEPRINT_JSON_OR_NULL}}
+
+Style & Pedagogy Lock:
+{{STYLE_LOCK_JSON_OR_NULL}}
+
+Requested Page IDs:
+{{PAGE_ID_LIST_OR_NULL}}
+
+====================
+FINAL INSTRUCTION
+====================
+
+Execute {{STAGE}} now.
+Do NOT execute any other stage.
+`;
 
 export const getLanguageSystemPrompt = (styleId: LanguageStyleId): string => {
   const style = getLanguageStyleById(styleId);
 
-  return buildSystemPrompt(
-    "Curriculum Compiler & Language Pedagogue",
-    [
-      "Execute the STAGE_1_BLUEPRINT phase of the attached Operating Plan.",
-      "Analyze the 'COURSE METADATA' and 'CURRICULUM MODULES' in the user transcript.",
-      "Generate a curriculum where EACH module in the user list corresponds strictly to ONE 'Unit'.",
-      "Ensure the content difficulty matches the 'PROFICIENCY LEVEL' exactly."
-    ],
-    style,
-    `- **OPERATING PLAN / AI BUILD CONTRACT**:
-${JSON.stringify(AI_BUILD_CONTRACT, null, 2)}
-
-- **Strict Adherence**: The user's list of modules is the law. Do not change the order or add extra units not requested.
-- **Proficiency Calibration**: 
-    - Beginner: Focus on vocabulary, simple sentence structures, and essential phrases.
-    - Intermediate: Introduce complex grammar, colloquialisms, and cultural nuance.
-    - Advanced: Focus on abstract concepts, native-speed comprehension, and specialized vocabulary.
-- **Procedural Logic**: Unit 1 = Module 1 in list. Unit 2 = Module 2, etc.`
-  );
+  // We default to STAGE_1_BLUEPRINT for the initial generation in the app
+  return COMPILER_TEMPLATE
+    .replace('{{STAGE}}', 'STAGE_1_BLUEPRINT')
+    .replace('{{STYLE_NAME}}', style.name)
+    .replace('{{STYLE_DESCRIPTION}}', style.description)
+    .replace('{{STYLE_INSTRUCTION}}', style.systemInstruction)
+    .replace('{{BLUEPRINT_JSON_OR_NULL}}', 'null')
+    .replace('{{STYLE_LOCK_JSON_OR_NULL}}', 'null')
+    .replace('{{PAGE_ID_LIST_OR_NULL}}', 'null');
 };
