@@ -5,6 +5,7 @@ import { MagazineGenerator } from './components/MagazineGenerator';
 import { StorybookGenerator } from './components/StorybookGenerator';
 import { CookbookGenerator } from './components/CookbookGenerator';
 import { EducationGenerator } from './components/EducationGenerator';
+import { CalendarGenerator } from './components/CalendarGenerator';
 import { AppMode } from './types';
 import { 
   BookOpen, 
@@ -14,7 +15,8 @@ import {
   ChefHat, 
   Library, 
   Sparkles,
-  Layout
+  Layout,
+  Calendar
 } from 'lucide-react';
 
 export default function App() {
@@ -33,7 +35,7 @@ export default function App() {
     description: string; 
     icon: any; 
     onClick: () => void; 
-    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray'; 
+    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose'; 
   }) => {
     // Map abstract theme to Tailwind classes
     const themes = {
@@ -44,6 +46,7 @@ export default function App() {
       blue:    { border: 'hover:border-blue-500',    bg: 'bg-blue-100',    text: 'text-blue-700',    bar: 'bg-blue-500' },
       purple:  { border: 'hover:border-purple-500',  bg: 'bg-purple-100',  text: 'text-purple-700',  bar: 'bg-purple-500' },
       gray:    { border: 'hover:border-gray-500',    bg: 'bg-gray-100',    text: 'text-gray-700',    bar: 'bg-gray-500' },
+      rose:    { border: 'hover:border-rose-500',    bg: 'bg-rose-100',    text: 'text-rose-700',    bar: 'bg-rose-500' },
     };
     
     const theme = themes[colorTheme];
@@ -131,6 +134,13 @@ export default function App() {
               onClick={() => setMode(AppMode.EDUCATION_GENERATOR)}
               colorTheme="blue"
             />
+            <StudioCard 
+              title="Calendar Creator"
+              description="Bespoke 12-month calendar generator with seasonal themes, custom dates, and beautiful artwork."
+              icon={Calendar}
+              onClick={() => setMode(AppMode.CALENDAR_GENERATOR)}
+              colorTheme="rose"
+            />
         </div>
       </div>
       
@@ -172,6 +182,7 @@ export default function App() {
                   { id: AppMode.STORYBOOK_GENERATOR, label: 'Kids', icon: BookHeart },
                   { id: AppMode.COOKBOOK_GENERATOR, label: 'Cook', icon: ChefHat },
                   { id: AppMode.EDUCATION_GENERATOR, label: 'Academic', icon: Library },
+                  { id: AppMode.CALENDAR_GENERATOR, label: 'Calendar', icon: Calendar },
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -205,6 +216,7 @@ export default function App() {
           {mode === AppMode.STORYBOOK_GENERATOR && <StorybookGenerator />}
           {mode === AppMode.COOKBOOK_GENERATOR && <CookbookGenerator />}
           {mode === AppMode.EDUCATION_GENERATOR && <EducationGenerator />}
+          {mode === AppMode.CALENDAR_GENERATOR && <CalendarGenerator />}
         </div>
       </main>
 

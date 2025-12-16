@@ -5,7 +5,8 @@ export enum AppMode {
   MAGAZINE_GENERATOR = 'MAGAZINE_GENERATOR',
   STORYBOOK_GENERATOR = 'STORYBOOK_GENERATOR',
   COOKBOOK_GENERATOR = 'COOKBOOK_GENERATOR',
-  EDUCATION_GENERATOR = 'EDUCATION_GENERATOR', // Renamed from LANGUAGE
+  EDUCATION_GENERATOR = 'EDUCATION_GENERATOR',
+  CALENDAR_GENERATOR = 'CALENDAR_GENERATOR',
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
@@ -342,6 +343,43 @@ export interface EducationArtifact extends BaseArtifact<EducationMetadata> {
 }
 
 export type EducationState = GeneratorState<EducationArtifact, EducationStyleId>;
+
+// ==========================================
+// DOMAIN: CALENDAR
+// ==========================================
+
+export type CalendarStyleId = 'minimalist_clean' | 'nature_photography' | 'art_illustration' | 'corporate_planner';
+
+export interface CalendarEvent {
+  date: number; // Day of the month
+  title: string;
+  type: 'holiday' | 'fun' | 'reminder';
+}
+
+export interface CalendarMonth {
+  month_number: number; // 1-12
+  month_name: string;
+  year: number;
+  theme_title: string;
+  theme_description: string;
+  quote?: string;
+  featured_events: CalendarEvent[];
+  visual_prompt: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface CalendarMetadata {
+  title: string;
+  year: number;
+  theme: string;
+}
+
+export interface CalendarArtifact extends BaseArtifact<CalendarMetadata> {
+  months: CalendarMonth[];
+}
+
+export type CalendarState = GeneratorState<CalendarArtifact, CalendarStyleId>;
 
 // ==========================================
 // DOMAIN: TOOLS

@@ -1,8 +1,11 @@
+
 export * from './base';
 export * from './comic';
 export * from './magazine';
 export * from './storybook';
 export * from './cookbook';
 export * from './language';
+export * from './education';
+export * from './calendar';
 
 export const ANALYSIS_PROMPT = "Analyze this image. Identify the art style, line weight, color palette, lighting composition, and framing. Useful for maintaining visual consistency.";
