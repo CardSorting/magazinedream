@@ -4,6 +4,7 @@ export enum AppMode {
   MAGAZINE_GENERATOR = 'MAGAZINE_GENERATOR',
   STORYBOOK_GENERATOR = 'STORYBOOK_GENERATOR',
   COOKBOOK_GENERATOR = 'COOKBOOK_GENERATOR',
+  LANGUAGE_GENERATOR = 'LANGUAGE_GENERATOR',
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
@@ -224,6 +225,61 @@ export interface CookbookArtifact extends BaseArtifact<CookbookMetadata> {
 }
 
 export type CookbookState = GeneratorState<CookbookArtifact, CookbookStyleId>;
+
+// ==========================================
+// DOMAIN: LANGUAGE LEARNING
+// ==========================================
+
+export type LanguageStyleId = 'textbook' | 'immersive_story' | 'travel_guide' | 'gamified';
+
+export interface LanguageContentBlock {
+  block_type: 'explanation' | 'example' | 'dialogue' | 'visual_hint' | 'pronunciation_guide' | 'cultural_note';
+  content: string;
+}
+
+export interface LanguagePractice {
+  exercise_type: 'multiple_choice' | 'fill_in_blank' | 'translation' | 'matching' | 'speaking_prompt' | 'writing_prompt';
+  prompt: string;
+  expected_answer?: string;
+  feedback_hint?: string;
+}
+
+export interface LanguageAssessment {
+  assessment_type: 'self_check' | 'quiz' | 'performance_task' | 'reflection';
+  criteria: string[];
+}
+
+export interface LanguageLesson {
+  lesson_number: number;
+  lesson_title: string;
+  lesson_focus: string;
+  content_blocks: LanguageContentBlock[];
+  practice: LanguagePractice[];
+  assessment: LanguageAssessment;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface LanguageUnit {
+  unit_number: number;
+  unit_title: string;
+  unit_goal: string;
+  lessons: LanguageLesson[];
+}
+
+export interface LanguageMetadata {
+  title: string;
+  target_language: string;
+  proficiency_level: string;
+  estimated_duration: string;
+}
+
+export interface LanguageArtifact extends BaseArtifact<LanguageMetadata> {
+  learning_objectives: string[];
+  units: LanguageUnit[];
+}
+
+export type LanguageState = GeneratorState<LanguageArtifact, LanguageStyleId>;
 
 // ==========================================
 // DOMAIN: TOOLS
