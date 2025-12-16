@@ -1,0 +1,5 @@
+{
+  "name": "AI Magazine Maker",
+  "description": "An AI-powered editorial suite that turns raw transcripts and images into structured magazine layouts, featuring image editing and deep visual analysis.",
+  "requestFramePermissions": []
+}
