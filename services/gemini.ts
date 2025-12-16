@@ -1,14 +1,20 @@
 import { GoogleGenAI, Part } from "@google/genai";
 import { MODEL_NAMES } from "../constants";
-import { ImageAttachment, MagazineArtifact, PublicationStyleId } from "../types";
+import { ImageAttachment, ComicArtifact, MagazineArtifact, PublicationStyle } from "../types";
 import { cleanBase64 } from "../lib/file-utils";
-import { getMagazineSystemPrompt, MAGAZINE_SCHEMA, ANALYSIS_PROMPT } from "../prompts";
+import { ANALYSIS_PROMPT } from "../prompts";
 
-export const generateMagazinePlan = async (
+/**
+ * GENERIC LAYOUT GENERATOR
+ * Handles both Comic and Magazine plan generation by accepting dynamic schemas and prompts.
+ */
+export const generateStructuredLayout = async <T>(
   transcript: string,
   images: ImageAttachment[],
-  styleId: PublicationStyleId
-): Promise<MagazineArtifact> => {
+  systemInstruction: string,
+  schema: any,
+  contextLabel: string = "CONTENT"
+): Promise<T> => {
   if (!process.env.API_KEY) throw new Error("API Key is missing");
 
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
@@ -21,7 +27,7 @@ export const generateMagazinePlan = async (
   }));
 
   const textPart: Part = {
-    text: `TRANSCRIPT:\n${transcript}\n\nPlease generate the JSON magazine layout plan using the requested publication style.`,
+    text: `${contextLabel}:\n${transcript}\n\nPlease generate the JSON layout plan.`,
   };
 
   const response = await ai.models.generateContent({
@@ -31,32 +37,39 @@ export const generateMagazinePlan = async (
       parts: [...imageParts, textPart],
     },
     config: {
-      // Dynamically generate the system prompt based on the selected style
-      systemInstruction: getMagazineSystemPrompt(styleId),
+      systemInstruction: systemInstruction,
       responseMimeType: "application/json",
-      responseSchema: MAGAZINE_SCHEMA
+      responseSchema: schema
     },
   });
 
   if (response.text) {
-    return JSON.parse(response.text) as MagazineArtifact;
+    return JSON.parse(response.text) as T;
   }
   
-  throw new Error("Failed to generate magazine plan");
+  throw new Error("Failed to generate layout plan");
 };
 
-export const generateProAsset = async (
+/**
+ * GENERIC VISUAL ASSET GENERATOR
+ * Handles both Comic Panels and Magazine Imagery.
+ */
+export const generateVisualAsset = async (
   prompt: string,
-  aspectRatio: '3:4' | '4:3' | '16:9' = '3:4'
+  styleModifier: string = "",
+  aspectRatio: '1:1' | '3:4' | '4:3' | '16:9' | '9:16' = '1:1'
 ): Promise<string> => {
   if (!process.env.API_KEY) throw new Error("API Key is missing");
 
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  
+  // Combine specific prompt with style modifier
+  const fullPrompt = styleModifier ? `${prompt}. ${styleModifier}` : prompt;
 
   const response = await ai.models.generateContent({
     model: MODEL_NAMES.IMAGE_GENERATION_PRO,
     contents: {
-      parts: [{ text: prompt }],
+      parts: [{ text: fullPrompt }],
     },
     config: {
       imageConfig: {
@@ -82,26 +95,16 @@ export const editImageWithPrompt = async (
   prompt: string
 ): Promise<string> => {
   if (!process.env.API_KEY) throw new Error("API Key is missing");
-
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
   const response = await ai.models.generateContent({
     model: MODEL_NAMES.IMAGE_EDITING,
     contents: {
       parts: [
-        {
-          inlineData: {
-            data: cleanBase64(sourceImage.base64),
-            mimeType: sourceImage.mimeType,
-          },
-        },
-        {
-          text: prompt,
-        },
+        { inlineData: { data: cleanBase64(sourceImage.base64), mimeType: sourceImage.mimeType } },
+        { text: prompt },
       ],
     },
   });
-
   for (const candidate of response.candidates || []) {
     for (const part of candidate.content.parts) {
       if (part.inlineData) {
@@ -109,28 +112,16 @@ export const editImageWithPrompt = async (
       }
     }
   }
-  
   throw new Error("No image generated.");
 };
 
-export const generateImageFromPrompt = async (
-  prompt: string
-): Promise<string> => {
+export const generateImageFromPrompt = async (prompt: string): Promise<string> => {
   if (!process.env.API_KEY) throw new Error("API Key is missing");
-
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
   const response = await ai.models.generateContent({
     model: MODEL_NAMES.IMAGE_GENERATION,
-    contents: {
-      parts: [
-        {
-          text: prompt,
-        },
-      ],
-    },
+    contents: { parts: [{ text: prompt }] },
   });
-
   for (const candidate of response.candidates || []) {
     for (const part of candidate.content.parts) {
       if (part.inlineData) {
@@ -138,33 +129,20 @@ export const generateImageFromPrompt = async (
       }
     }
   }
-
   throw new Error("No image generated.");
 };
 
-export const analyzeImageContent = async (
-  image: ImageAttachment
-): Promise<string> => {
+export const analyzeImageContent = async (image: ImageAttachment): Promise<string> => {
   if (!process.env.API_KEY) throw new Error("API Key is missing");
-
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
   const response = await ai.models.generateContent({
     model: MODEL_NAMES.IMAGE_ANALYSIS,
     contents: {
       parts: [
-        {
-          inlineData: {
-            data: cleanBase64(image.base64),
-            mimeType: image.mimeType,
-          },
-        },
-        {
-          text: ANALYSIS_PROMPT,
-        },
+        { inlineData: { data: cleanBase64(image.base64), mimeType: image.mimeType } },
+        { text: ANALYSIS_PROMPT },
       ],
     },
   });
-
   return response.text || "No analysis available.";
 };

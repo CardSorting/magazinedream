@@ -1,6 +1,5 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
-import { MagazineArtifact } from '../types';
 
 interface PDFExportOptions {
   title: string;
@@ -8,34 +7,34 @@ interface PDFExportOptions {
 }
 
 export const generateMagazinePDF = async ({ title, elements }: PDFExportOptions): Promise<void> => {
-  // KDP Spec: 1200x1920px (Portrait)
+  // Comic Standard Spec: approx 6.625 x 10.25 (scaled for simplicity to similar ratio)
+  // Using same high-res scaling logic
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'px',
-    format: [1200, 1920] 
+    format: [1200, 1800] 
   });
 
   for (let i = 0; i < elements.length; i++) {
     const pageElement = elements[i] as HTMLElement;
     
-    // Render scale: The DOM element is 600px wide (preview).
-    // We need 1200px wide output. Scale = 2.
+    // The DOM element is 600px wide (preview).
+    // Scale up for print quality
     const canvas = await html2canvas(pageElement, {
       scale: 2, 
       useCORS: true, 
       logging: false,
       width: 600, 
-      height: 960
+      height: 900
     });
 
     const imgData = canvas.toDataURL('image/jpeg', 1.0);
     
     if (i > 0) doc.addPage();
     
-    // Add image to PDF filling the 1200x1920 page exactly
-    doc.addImage(imgData, 'JPEG', 0, 0, 1200, 1920);
+    doc.addImage(imgData, 'JPEG', 0, 0, 1200, 1800);
   }
 
-  const safeTitle = title.replace(/\s+/g, '-').toLowerCase() || 'magazine';
-  doc.save(`${safeTitle}-issue.pdf`);
+  const safeTitle = title.replace(/\s+/g, '-').toLowerCase() || 'comic';
+  doc.save(`${safeTitle}.pdf`);
 };

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { MagazineState, MagazinePage, PublicationStyleId } from '../types';
-import { generateMagazinePlan, generateProAsset } from '../services/gemini';
+import { MagazineState, MagazinePage, MagazineArtifact, MagazineStyleId } from '../types';
+import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
 import { generateMagazinePDF } from '../lib/pdf-service';
 import { useMedia } from '../hooks/use-media';
-import { MAGAZINE_STYLES } from '../prompts/magazine-styles';
+import { MAGAZINE_STYLES, MAGAZINE_SCHEMA, getMagazineSystemPrompt, getMagazineStyleById } from '../prompts/magazine';
 import { Button } from './ui/Button';
 import { PageRenderer } from './magazine/PageRenderer';
 import { FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, CheckCircle2, Sparkles, Download, X, Upload, Palette } from 'lucide-react';
@@ -27,10 +27,8 @@ export const MagazineGenerator: React.FC = () => {
   });
   const [isExporting, setIsExporting] = useState(false);
   
-  // Use the custom hook for media handling
   const { media, fileInputRef, handleFileChange, removeMedia, triggerUpload } = useMedia(true);
 
-  // Sync the hook state with our local magazine state when files change
   React.useEffect(() => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
@@ -44,8 +42,16 @@ export const MagazineGenerator: React.FC = () => {
     setState(prev => ({ ...prev, isGeneratingPlan: true, error: null, layout: null }));
 
     try {
-      // Pass the selected Style ID to the service
-      const artifact = await generateMagazinePlan(state.transcript, state.images, state.selectedStyleId);
+      const systemPrompt = getMagazineSystemPrompt(state.selectedStyleId);
+
+      // Use Generic Layout Generator with Magazine types
+      const artifact = await generateStructuredLayout<MagazineArtifact>(
+        state.transcript, 
+        state.images, 
+        systemPrompt, 
+        MAGAZINE_SCHEMA,
+        "CONTENT SOURCE"
+      );
       
       const pagesWithStatus = artifact.pages.map(p => ({
         ...p,
@@ -58,7 +64,7 @@ export const MagazineGenerator: React.FC = () => {
         isGeneratingPlan: false 
       }));
       
-      setStep(5); // Move to final view
+      setStep(5);
 
       // Trigger asset generation
       pagesWithStatus.forEach((page, index) => {
@@ -76,10 +82,11 @@ export const MagazineGenerator: React.FC = () => {
 
   const generatePageAsset = async (page: MagazinePage, index: number) => {
     try {
+      const style = getMagazineStyleById(state.selectedStyleId);
       const prompt = page.images[0]?.image_reference || `Artistic editorial image for ${page.title}`;
       
-      // Use Nano Banana Pro (Gemini 3 Image)
-      const assetUrl = await generateProAsset(prompt, '3:4');
+      // Use Generic Asset Generator
+      const assetUrl = await generateVisualAsset(prompt, style.imagePromptModifier, '3:4');
 
       setState(prev => {
         if (!prev.layout) return prev;
@@ -138,7 +145,7 @@ export const MagazineGenerator: React.FC = () => {
     setStep(prev => Math.max(prev - 1, 1));
   };
 
-  // --- RENDER STEPS ---
+  // --- RENDERERS ---
 
   const renderStep1 = () => (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-magazine-200 animate-in fade-in slide-in-from-right-4 duration-300">
@@ -177,7 +184,7 @@ export const MagazineGenerator: React.FC = () => {
         {Object.values(MAGAZINE_STYLES).map((style) => (
           <div 
             key={style.id}
-            onClick={() => setState(prev => ({ ...prev, selectedStyleId: style.id }))}
+            onClick={() => setState(prev => ({ ...prev, selectedStyleId: style.id as MagazineStyleId }))}
             className={`p-6 rounded-lg border-2 cursor-pointer transition-all hover:scale-[1.02] ${
               state.selectedStyleId === style.id 
                 ? 'border-gray-900 bg-gray-50' 

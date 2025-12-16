@@ -1,6 +1,6 @@
-import { PublicationStyle, PublicationStyleId } from "../types";
+import { PublicationStyle, MagazineStyleId } from "../types";
 
-export const MAGAZINE_STYLES: Record<PublicationStyleId, PublicationStyle> = {
+export const MAGAZINE_STYLES: Record<MagazineStyleId, PublicationStyle> = {
   modernist: {
     id: 'modernist',
     name: 'The Modernist',
@@ -51,6 +51,6 @@ export const MAGAZINE_STYLES: Record<PublicationStyleId, PublicationStyle> = {
   }
 };
 
-export const getStyleById = (id: PublicationStyleId): PublicationStyle => {
+export const getStyleById = (id: MagazineStyleId): PublicationStyle => {
   return MAGAZINE_STYLES[id] || MAGAZINE_STYLES.modernist;
 };

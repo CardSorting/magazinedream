@@ -1,5 +1,5 @@
 {
-  "name": "AI Magazine Maker",
-  "description": "An AI-powered editorial suite that turns raw transcripts and images into structured magazine layouts, featuring image editing and deep visual analysis.",
+  "name": "AI Comic Maker",
+  "description": "An AI-powered creative studio that turns stories into fully layouted comic books, featuring panel generation, visual consistency tools, and script-to-page automation.",
   "requestFramePermissions": []
 }
