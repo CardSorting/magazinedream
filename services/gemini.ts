@@ -1,6 +1,6 @@
 import { GoogleGenAI, Part, Type } from "@google/genai";
 import { MAGAZINE_JSON_PROMPT, MODEL_NAMES } from "../constants";
-import { ImageAttachment, MagazineLayout } from "../types";
+import { ImageAttachment, MagazineArtifact } from "../types";
 
 // Helper to remove data URL prefix for base64
 const cleanBase64 = (base64: string) => {
@@ -10,7 +10,7 @@ const cleanBase64 = (base64: string) => {
 export const generateMagazinePlan = async (
   transcript: string,
   images: ImageAttachment[]
-): Promise<MagazineLayout> => {
+): Promise<MagazineArtifact> => {
   if (!process.env.API_KEY) throw new Error("API Key is missing");
 
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
@@ -39,34 +39,76 @@ export const generateMagazinePlan = async (
       responseSchema: {
         type: Type.OBJECT,
         properties: {
-          title: { type: Type.STRING },
-          tagline: { type: Type.STRING },
-          tone: { type: Type.STRING },
+          metadata: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              tagline: { type: Type.STRING },
+              estimated_page_count: { type: Type.INTEGER },
+              editorial_tone: { type: Type.STRING },
+              layout_philosophy: { type: Type.STRING },
+            },
+            required: ['title', 'tagline', 'estimated_page_count', 'editorial_tone', 'layout_philosophy']
+          },
+          editorial_style: {
+            type: Type.OBJECT,
+            properties: {
+              domain: { type: Type.STRING },
+              voice_authority: { type: Type.STRING, enum: ["confident", "intimate", "analytical", "curatorial", "speculative"] },
+              layout_density: { type: Type.STRING, enum: ["minimal", "balanced", "dense"] },
+              image_dominance: { type: Type.STRING, enum: ["image-led", "text-led", "hybrid"] },
+              caption_philosophy: { type: Type.STRING, enum: ["descriptive", "interpretive", "poetic", "minimal"] },
+              style_locked: { type: Type.BOOLEAN },
+            },
+            required: ['domain', 'voice_authority', 'layout_density', 'image_dominance', 'caption_philosophy', 'style_locked']
+          },
           pages: {
             type: Type.ARRAY,
             items: {
               type: Type.OBJECT,
               properties: {
-                pageNumber: { type: Type.INTEGER },
-                type: { type: Type.STRING, enum: ['cover', 'article', 'visual', 'spread'] },
+                page_number: { type: Type.INTEGER },
+                page_type: { type: Type.STRING, enum: ["Cover", "Opening Spread", "Feature", "Visual Breather", "Deep Dive", "Closing"] },
                 title: { type: Type.STRING },
                 subtitle: { type: Type.STRING },
-                content: { type: Type.STRING },
-                pullQuote: { type: Type.STRING },
-                imagePrompt: { type: Type.STRING },
-                layout: { type: Type.STRING, enum: ['full-bleed', 'split-half', 'inset', 'text-only'] },
+                editorial_purpose: { type: Type.STRING },
+                main_content: { type: Type.STRING },
+                pull_quotes: { type: Type.ARRAY, items: { type: Type.STRING } },
+                images: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      image_reference: { type: Type.STRING },
+                      placement: { type: Type.STRING, enum: ["full-bleed", "half", "inset", "collage"] },
+                      editorial_rationale: { type: Type.STRING },
+                    },
+                    required: ['image_reference', 'placement', 'editorial_rationale']
+                  }
+                },
+                captions: { type: Type.ARRAY, items: { type: Type.STRING } },
+                design_direction: {
+                  type: Type.OBJECT,
+                  properties: {
+                    typography_tone: { type: Type.STRING },
+                    white_space_strategy: { type: Type.STRING, enum: ["airy", "balanced", "dense"] },
+                    visual_energy: { type: Type.STRING, enum: ["calm", "moderate", "energetic", "contemplative"] },
+                  },
+                  required: ['typography_tone', 'white_space_strategy', 'visual_energy']
+                },
+                narrative_transition: { type: Type.STRING },
               },
-              required: ['pageNumber', 'type', 'title', 'content', 'imagePrompt', 'layout']
+              required: ['page_number', 'page_type', 'title', 'editorial_purpose', 'main_content', 'images', 'design_direction', 'narrative_transition']
             }
           }
         },
-        required: ['title', 'tagline', 'pages']
+        required: ['metadata', 'editorial_style', 'pages']
       }
     },
   });
 
   if (response.text) {
-    return JSON.parse(response.text) as MagazineLayout;
+    return JSON.parse(response.text) as MagazineArtifact;
   }
   
   throw new Error("Failed to generate magazine plan");
@@ -80,7 +122,6 @@ export const generateProAsset = async (
 
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
-  // Using Nano Banana Pro (Gemini 3 Pro Image Preview) for high fidelity
   const response = await ai.models.generateContent({
     model: MODEL_NAMES.IMAGE_GENERATION_PRO,
     contents: {
@@ -88,7 +129,7 @@ export const generateProAsset = async (
     },
     config: {
       imageConfig: {
-        imageSize: "1K", // Good balance for web
+        imageSize: "1K", 
         aspectRatio: aspectRatio, 
       },
     },

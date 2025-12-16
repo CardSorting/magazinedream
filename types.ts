@@ -12,23 +12,56 @@ export interface ImageAttachment {
   mimeType: string;
 }
 
+export interface PageImage {
+  image_reference: string;
+  placement: 'full-bleed' | 'half' | 'inset' | 'collage';
+  editorial_rationale: string;
+}
+
+export interface DesignDirection {
+  typography_tone: string;
+  white_space_strategy: 'airy' | 'balanced' | 'dense';
+  visual_energy: 'calm' | 'moderate' | 'energetic' | 'contemplative';
+}
+
 export interface MagazinePage {
-  pageNumber: number;
-  type: 'cover' | 'article' | 'visual' | 'spread';
+  page_number: number;
+  page_type: 'Cover' | 'Opening Spread' | 'Feature' | 'Visual Breather' | 'Deep Dive' | 'Closing';
   title: string;
   subtitle?: string;
-  content: string;
-  pullQuote?: string;
-  imagePrompt: string; // The prompt for the AI image generator
-  layout: 'full-bleed' | 'split-half' | 'inset' | 'text-only';
-  generatedImageUrl?: string; // populated after generation
+  editorial_purpose: string;
+  main_content: string;
+  pull_quotes?: string[];
+  images: PageImage[];
+  captions?: string[];
+  design_direction: DesignDirection;
+  narrative_transition: string;
+  
+  // UI State Properties
+  generatedImageUrl?: string;
   isGeneratingImage?: boolean;
 }
 
-export interface MagazineLayout {
+export interface MagazineMetadata {
   title: string;
   tagline: string;
-  tone: string;
+  estimated_page_count: number;
+  editorial_tone: string;
+  layout_philosophy: string;
+}
+
+export interface EditorialStyle {
+  domain: string;
+  voice_authority: 'confident' | 'intimate' | 'analytical' | 'curatorial' | 'speculative';
+  layout_density: 'minimal' | 'balanced' | 'dense';
+  image_dominance: 'image-led' | 'text-led' | 'hybrid';
+  caption_philosophy: 'descriptive' | 'interpretive' | 'poetic' | 'minimal';
+  style_locked: boolean;
+}
+
+export interface MagazineArtifact {
+  metadata: MagazineMetadata;
+  editorial_style: EditorialStyle;
   pages: MagazinePage[];
 }
 
@@ -36,7 +69,7 @@ export interface MagazineState {
   transcript: string;
   images: ImageAttachment[];
   isGeneratingPlan: boolean;
-  layout: MagazineLayout | null;
+  layout: MagazineArtifact | null;
   error: string | null;
 }
 
