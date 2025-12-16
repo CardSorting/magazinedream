@@ -7,6 +7,8 @@ export enum AppMode {
   COOKBOOK_GENERATOR = 'COOKBOOK_GENERATOR',
   EDUCATION_GENERATOR = 'EDUCATION_GENERATOR',
   CALENDAR_GENERATOR = 'CALENDAR_GENERATOR',
+  COLORING_BOOK_GENERATOR = 'COLORING_BOOK_GENERATOR',
+  TAROT_GENERATOR = 'TAROT_GENERATOR',
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
@@ -380,6 +382,65 @@ export interface CalendarArtifact extends BaseArtifact<CalendarMetadata> {
 }
 
 export type CalendarState = GeneratorState<CalendarArtifact, CalendarStyleId>;
+
+// ==========================================
+// DOMAIN: COLORING BOOK
+// ==========================================
+
+export type ColoringBookStyleId = 'mandala' | 'cute_character' | 'geometric_pattern' | 'fantasy_scene';
+
+export interface ColoringBookPage {
+  page_number: number;
+  title: string;
+  description: string;
+  complexity: 'simple' | 'moderate' | 'intricate';
+  visual_prompt: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface ColoringBookMetadata {
+  title: string;
+  target_audience: string;
+  theme: string;
+}
+
+export interface ColoringBookArtifact extends BaseArtifact<ColoringBookMetadata> {
+  pages: ColoringBookPage[];
+}
+
+export type ColoringBookState = GeneratorState<ColoringBookArtifact, ColoringBookStyleId>;
+
+// ==========================================
+// DOMAIN: TAROT DECK
+// ==========================================
+
+export type TarotStyleId = 'classic_rider' | 'art_nouveau' | 'surreal_collage' | 'minimalist_symbol';
+
+export interface TarotCard {
+  number: string; // e.g., "0", "XIII", "Ace"
+  name: string;   // e.g., "The Fool", "Ace of Cups"
+  suit?: string;  // Optional
+  visual_description: string;
+  meaning_upright: string;
+  meaning_reversed: string;
+  symbols: string[];
+  visual_prompt: string;
+  generatedImageUrl?: UrlString;
+  isGeneratingImage?: boolean;
+}
+
+export interface TarotDeckMetadata {
+  title: string;
+  theme: string;
+  intended_use: 'divination' | 'storytelling' | 'art_collection';
+}
+
+export interface TarotDeckArtifact extends BaseArtifact<TarotDeckMetadata> {
+  cards: TarotCard[];
+}
+
+export type TarotState = GeneratorState<TarotDeckArtifact, TarotStyleId>;
 
 // ==========================================
 // DOMAIN: TOOLS

@@ -6,6 +6,8 @@ import { StorybookGenerator } from './components/StorybookGenerator';
 import { CookbookGenerator } from './components/CookbookGenerator';
 import { EducationGenerator } from './components/EducationGenerator';
 import { CalendarGenerator } from './components/CalendarGenerator';
+import { ColoringBookGenerator } from './components/ColoringBookGenerator';
+import { TarotDeckGenerator } from './components/TarotDeckGenerator';
 import { AppMode } from './types';
 import { 
   BookOpen, 
@@ -16,7 +18,9 @@ import {
   Library, 
   Sparkles,
   Layout,
-  Calendar
+  Calendar,
+  Brush,
+  Moon
 } from 'lucide-react';
 
 export default function App() {
@@ -35,7 +39,7 @@ export default function App() {
     description: string; 
     icon: any; 
     onClick: () => void; 
-    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose'; 
+    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose' | 'teal'; 
   }) => {
     // Map abstract theme to Tailwind classes
     const themes = {
@@ -47,6 +51,7 @@ export default function App() {
       purple:  { border: 'hover:border-purple-500',  bg: 'bg-purple-100',  text: 'text-purple-700',  bar: 'bg-purple-500' },
       gray:    { border: 'hover:border-gray-500',    bg: 'bg-gray-100',    text: 'text-gray-700',    bar: 'bg-gray-500' },
       rose:    { border: 'hover:border-rose-500',    bg: 'bg-rose-100',    text: 'text-rose-700',    bar: 'bg-rose-500' },
+      teal:    { border: 'hover:border-teal-500',    bg: 'bg-teal-100',    text: 'text-teal-700',    bar: 'bg-teal-500' },
     };
     
     const theme = themes[colorTheme];
@@ -141,6 +146,20 @@ export default function App() {
               onClick={() => setMode(AppMode.CALENDAR_GENERATOR)}
               colorTheme="rose"
             />
+            <StudioCard 
+              title="Coloring Book"
+              description="Design therapeutic or educational coloring pages with clean black-and-white line art."
+              icon={Brush}
+              onClick={() => setMode(AppMode.COLORING_BOOK_GENERATOR)}
+              colorTheme="teal"
+            />
+            <StudioCard 
+              title="Tarot Deck Maker"
+              description="Create mystical oracle decks with custom symbolism, rich imagery, and spiritual meanings."
+              icon={Moon}
+              onClick={() => setMode(AppMode.TAROT_GENERATOR)}
+              colorTheme="purple"
+            />
         </div>
       </div>
       
@@ -183,6 +202,8 @@ export default function App() {
                   { id: AppMode.COOKBOOK_GENERATOR, label: 'Cook', icon: ChefHat },
                   { id: AppMode.EDUCATION_GENERATOR, label: 'Academic', icon: Library },
                   { id: AppMode.CALENDAR_GENERATOR, label: 'Calendar', icon: Calendar },
+                  { id: AppMode.COLORING_BOOK_GENERATOR, label: 'Coloring', icon: Brush },
+                  { id: AppMode.TAROT_GENERATOR, label: 'Tarot', icon: Moon },
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -217,6 +238,8 @@ export default function App() {
           {mode === AppMode.COOKBOOK_GENERATOR && <CookbookGenerator />}
           {mode === AppMode.EDUCATION_GENERATOR && <EducationGenerator />}
           {mode === AppMode.CALENDAR_GENERATOR && <CalendarGenerator />}
+          {mode === AppMode.COLORING_BOOK_GENERATOR && <ColoringBookGenerator />}
+          {mode === AppMode.TAROT_GENERATOR && <TarotDeckGenerator />}
         </div>
       </main>
 
