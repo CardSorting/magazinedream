@@ -15,6 +15,7 @@ export enum AppMode {
   MANHWA_GENERATOR = 'MANHWA_GENERATOR',
   MANGA_GENERATOR = 'MANGA_GENERATOR',
   INSTRUCTIONAL_GENERATOR = 'INSTRUCTIONAL_GENERATOR',
+  NOVEL_GENERATOR = 'NOVEL_GENERATOR',
   EDITOR = 'EDITOR',
   ANALYZER = 'ANALYZER',
   ASSET_STUDIO = 'ASSET_STUDIO',
@@ -644,6 +645,33 @@ export interface InstructionalArtifact extends BaseArtifact<InstructionalMetadat
 }
 
 export type InstructionalState = GeneratorState<InstructionalArtifact, InstructionalStyleId>;
+
+// ==========================================
+// DOMAIN: NOVEL / BOOK
+// ==========================================
+
+export type NovelStyleId = 'literary_fiction' | 'fantasy_epic' | 'cozy_mystery' | 'sci_fi_hard';
+
+export interface NovelChapter {
+  chapter_number: number;
+  title: string;
+  summary: string;
+  content: string;
+  isGenerating?: boolean; // Text generation state
+}
+
+export interface NovelMetadata {
+  title: string;
+  genre: string;
+  author_pen_name: string;
+  target_audience: string;
+}
+
+export interface NovelArtifact extends BaseArtifact<NovelMetadata> {
+  chapters: NovelChapter[];
+}
+
+export type NovelState = GeneratorState<NovelArtifact, NovelStyleId>;
 
 // ==========================================
 // DOMAIN: TOOLS

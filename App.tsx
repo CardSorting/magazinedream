@@ -14,6 +14,7 @@ import { PlannerGenerator } from './components/PlannerGenerator';
 import { ManhwaGenerator } from './components/ManhwaGenerator';
 import { MangaGenerator } from './components/MangaGenerator';
 import { InstructionalGenerator } from './components/InstructionalGenerator';
+import { NovelGenerator } from './components/NovelGenerator';
 import { AppMode } from './types';
 import { 
   BookOpen, 
@@ -34,7 +35,8 @@ import {
   PenTool,
   Coffee,
   Gamepad2,
-  Wrench
+  Wrench,
+  Book
 } from 'lucide-react';
 
 export default function App() {
@@ -53,7 +55,7 @@ export default function App() {
     description: string; 
     icon: any; 
     onClick: () => void; 
-    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose' | 'teal' | 'red' | 'pink' | 'slate' | 'cyan' | 'zinc'; 
+    colorTheme: 'yellow' | 'emerald' | 'indigo' | 'amber' | 'blue' | 'purple' | 'gray' | 'rose' | 'teal' | 'red' | 'pink' | 'slate' | 'cyan' | 'zinc' | 'stone'; 
   }) => {
     // Map abstract theme to Tailwind classes
     const themes = {
@@ -71,6 +73,7 @@ export default function App() {
       slate:   { border: 'hover:border-slate-500',   bg: 'bg-slate-100',   text: 'text-slate-700',   bar: 'bg-slate-500' },
       cyan:    { border: 'hover:border-cyan-500',    bg: 'bg-cyan-100',    text: 'text-cyan-700',    bar: 'bg-cyan-500' },
       zinc:    { border: 'hover:border-zinc-500',    bg: 'bg-zinc-100',    text: 'text-zinc-700',    bar: 'bg-zinc-500' },
+      stone:   { border: 'hover:border-stone-500',   bg: 'bg-stone-100',   text: 'text-stone-700',   bar: 'bg-stone-500' },
     };
     
     const theme = themes[colorTheme] || themes.gray;
@@ -149,11 +152,11 @@ export default function App() {
                 colorTheme="cyan"
               />
               <StudioCard 
-                title="Storybook Creator"
-                description="Heartwarming children's books with gentle visuals, themes, and textures."
-                icon={BookHeart}
-                onClick={() => setMode(AppMode.STORYBOOK_GENERATOR)}
-                colorTheme="indigo"
+                title="Novel Writer"
+                description="Text-focused studio for generating traditional book chapters, outlines, and prose."
+                icon={Book}
+                onClick={() => setMode(AppMode.NOVEL_GENERATOR)}
+                colorTheme="stone"
               />
           </div>
         </section>
@@ -167,7 +170,7 @@ export default function App() {
               <h2 className="text-sm font-bold uppercase tracking-widest text-gray-500">Editorial & Academic</h2>
               <div className="h-px bg-gray-200 flex-1" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <StudioCard 
                 title="Magazine Studio"
                 description="High-end editorial layouts featuring curated typography and photorealistic imagery."
@@ -188,6 +191,13 @@ export default function App() {
                 icon={Wrench}
                 onClick={() => setMode(AppMode.INSTRUCTIONAL_GENERATOR)}
                 colorTheme="gray"
+              />
+              <StudioCard 
+                title="Storybook Creator"
+                description="Heartwarming children's books with gentle visuals, themes, and textures."
+                icon={BookHeart}
+                onClick={() => setMode(AppMode.STORYBOOK_GENERATOR)}
+                colorTheme="indigo"
               />
           </div>
         </section>
@@ -305,6 +315,7 @@ export default function App() {
                   { id: AppMode.COMIC_GENERATOR, label: 'Comic', icon: BookOpen },
                   { id: AppMode.MANGA_GENERATOR, label: 'Manga', icon: PenTool },
                   { id: AppMode.MANHWA_GENERATOR, label: 'Manhwa', icon: Smartphone },
+                  { id: AppMode.NOVEL_GENERATOR, label: 'Novel', icon: Book },
                   { id: AppMode.MAGAZINE_GENERATOR, label: 'Magazine', icon: Newspaper },
                   { id: AppMode.INSTRUCTIONAL_GENERATOR, label: 'Manuals', icon: Wrench },
                   { id: AppMode.STORYBOOK_GENERATOR, label: 'Kids', icon: BookHeart },
@@ -358,6 +369,7 @@ export default function App() {
           {mode === AppMode.MANHWA_GENERATOR && <ManhwaGenerator />}
           {mode === AppMode.MANGA_GENERATOR && <MangaGenerator />}
           {mode === AppMode.INSTRUCTIONAL_GENERATOR && <InstructionalGenerator />}
+          {mode === AppMode.NOVEL_GENERATOR && <NovelGenerator />}
         </div>
       </main>
 
