@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { ColoringBookPage, ColoringBookMetadata } from '../../types';
-import { Palette, Download } from 'lucide-react';
+import { Palette, Download, PenTool } from 'lucide-react';
 
 interface ColoringPageRendererProps {
   page: ColoringBookPage;
@@ -10,6 +10,7 @@ interface ColoringPageRendererProps {
 
 export const ColoringPageRenderer: React.FC<ColoringPageRendererProps> = ({ page, metadata }) => {
   const imageUrl = page.generatedImageUrl;
+  const isGenerating = page.isGeneratingImage;
   // Standard Letter/A4 aspect ratio roughly
   const PREVIEW_WIDTH = 600;
   const PREVIEW_HEIGHT = 850;
@@ -29,6 +30,15 @@ export const ColoringPageRenderer: React.FC<ColoringPageRendererProps> = ({ page
                         className="max-w-full max-h-full object-contain filter contrast-125" 
                         alt={`Coloring Page - ${page.title}`} 
                     />
+                </div>
+             ) : isGenerating ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-8 bg-white animate-pulse">
+                   <div className="w-32 h-32 border-4 border-gray-100 rounded-full mb-6 flex items-center justify-center animate-spin-slow">
+                      <PenTool className="w-12 h-12 text-gray-200" />
+                   </div>
+                   <div className="text-sm font-sans font-medium uppercase tracking-widest text-gray-300">
+                      Drawing Lines...
+                   </div>
                 </div>
              ) : (
                 <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-gray-300">

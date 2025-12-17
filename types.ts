@@ -90,6 +90,8 @@ export interface ComicPage {
     negative_space_usage: string;
     rhythm: string;
   };
+  generatedImageUrl?: UrlString;
+  isGenerating?: boolean;
 }
 
 export interface ComicMetadata {

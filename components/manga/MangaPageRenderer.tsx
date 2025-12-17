@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { MangaPage, MangaMetadata } from '../../types';
-import { PenTool, MessageSquare, Zap } from 'lucide-react';
+import { PenTool, MessageSquare, Zap, Layers } from 'lucide-react';
 
 interface MangaPageRendererProps {
   page: MangaPage;
@@ -10,6 +10,7 @@ interface MangaPageRendererProps {
 
 export const MangaPageRenderer: React.FC<MangaPageRendererProps> = ({ page, metadata }) => {
   const imageUrl = page.generatedImageUrl;
+  const isGenerating = page.isGeneratingImage;
   // B5 Manga Ratio approx
   const PREVIEW_WIDTH = 500;
   const PREVIEW_HEIGHT = 707;
@@ -35,6 +36,18 @@ export const MangaPageRenderer: React.FC<MangaPageRendererProps> = ({ page, meta
                     <div className="absolute bottom-0 left-0 w-2 h-2 border-b-2 border-l-2 border-black opacity-20"></div>
                     <div className="absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 border-black opacity-20"></div>
                 </div>
+             ) : isGenerating ? (
+                <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-zinc-50 animate-pulse">
+                   <div className="grid grid-cols-2 gap-2 w-3/4 mb-4">
+                      <div className="h-32 bg-zinc-200 border-2 border-zinc-300"></div>
+                      <div className="h-32 bg-zinc-200 border-2 border-zinc-300"></div>
+                      <div className="h-48 bg-zinc-200 border-2 border-zinc-300 col-span-2"></div>
+                   </div>
+                   <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-zinc-400">
+                      <Layers className="w-4 h-4 animate-spin" />
+                      Applying Screentones...
+                   </div>
+                </div>
              ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-zinc-300">
                    <div className="grid grid-cols-2 gap-2 w-3/4 opacity-20 mb-4">
@@ -49,7 +62,7 @@ export const MangaPageRenderer: React.FC<MangaPageRendererProps> = ({ page, meta
              )}
              
              {/* Script Overlay on Hover */}
-             {!imageUrl && page.panels && page.panels.length > 0 && (
+             {!imageUrl && !isGenerating && page.panels && page.panels.length > 0 && (
                  <div className="absolute inset-0 p-6 overflow-y-auto space-y-4 bg-white">
                      <h3 className="text-xl font-bold font-serif text-black uppercase border-b-2 border-black pb-2 mb-4">Page {page.page_number} Name</h3>
                      {page.panels.map((p, i) => (

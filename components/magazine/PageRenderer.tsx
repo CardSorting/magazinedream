@@ -1,5 +1,7 @@
+
 import React from 'react';
 import { MagazinePage, MagazineMetadata } from '../../types';
+import { RefreshCw } from 'lucide-react';
 
 interface PageRendererProps {
   page: MagazinePage;
@@ -8,6 +10,7 @@ interface PageRendererProps {
 
 export const PageRenderer: React.FC<PageRendererProps> = ({ page, metadata }) => {
   const imageUrl = page.generatedImageUrl;
+  const isGenerating = page.isGeneratingImage;
   const PREVIEW_WIDTH = 600;
   const PREVIEW_HEIGHT = 900;
 
@@ -21,6 +24,22 @@ export const PageRenderer: React.FC<PageRendererProps> = ({ page, metadata }) =>
         <div className="w-full h-full relative bg-gray-50 group">
              {imageUrl ? (
                 <img src={imageUrl} className="w-full h-full object-cover" alt="Magazine Spread" />
+             ) : isGenerating ? (
+                <div className="w-full h-full flex flex-col items-center justify-center p-12 bg-gray-100 animate-pulse">
+                   <div className="w-full h-64 bg-gray-200 rounded-lg mb-8 relative overflow-hidden">
+                      <div className="absolute inset-0 bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 animate-[shimmer_1.5s_infinite]"></div>
+                   </div>
+                   <div className="space-y-4 w-full">
+                      <div className="h-8 bg-gray-200 rounded w-3/4"></div>
+                      <div className="h-4 bg-gray-200 rounded w-full"></div>
+                      <div className="h-4 bg-gray-200 rounded w-full"></div>
+                      <div className="h-4 bg-gray-200 rounded w-5/6"></div>
+                   </div>
+                   <div className="mt-auto flex items-center gap-2 text-gray-400 text-xs font-medium uppercase tracking-widest">
+                      <RefreshCw className="w-3 h-3 animate-spin" />
+                      Typesetting Layout...
+                   </div>
+                </div>
              ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center">
                    <div className="text-sm font-serif text-gray-400 italic">
@@ -30,7 +49,7 @@ export const PageRenderer: React.FC<PageRendererProps> = ({ page, metadata }) =>
              )}
              
              {/* Text Fallback / Preview if no image */}
-             {!imageUrl && page.main_content && (
+             {!imageUrl && !isGenerating && page.main_content && (
                 <div className="absolute inset-0 p-12 overflow-hidden bg-white">
                   <h1 className="font-serif text-4xl font-bold mb-6">{page.title}</h1>
                   <div className="prose prose-sm font-serif text-gray-600 columns-2 gap-6 text-justify">

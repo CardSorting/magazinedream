@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { TarotCard } from '../../types';
-import { Sparkles, Eye, Repeat } from 'lucide-react';
+import { Sparkles, Eye, Repeat, Moon } from 'lucide-react';
 
 interface CardRendererProps {
   card: TarotCard;
@@ -9,6 +9,7 @@ interface CardRendererProps {
 
 export const CardRenderer: React.FC<CardRendererProps> = ({ card }) => {
   const imageUrl = card.generatedImageUrl;
+  const isGenerating = card.isGeneratingImage;
   // Tarot ratio roughly 2.75 : 4.75
   const PREVIEW_WIDTH = 320;
   const PREVIEW_HEIGHT = 550;
@@ -28,6 +29,15 @@ export const CardRenderer: React.FC<CardRendererProps> = ({ card }) => {
         <div className="flex-1 relative bg-gray-100 overflow-hidden">
              {imageUrl ? (
                 <img src={imageUrl} className="w-full h-full object-cover" alt={card.name} />
+             ) : isGenerating ? (
+                <div className="w-full h-full flex flex-col items-center justify-center bg-purple-50/50 animate-pulse p-8">
+                   <div className="w-20 h-20 bg-purple-100 rounded-full mb-4 flex items-center justify-center animate-ping-slow">
+                      <Moon className="w-8 h-8 text-purple-200" />
+                   </div>
+                   <div className="text-xs font-serif uppercase tracking-widest text-purple-300">
+                      Divining...
+                   </div>
+                </div>
              ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-gray-400">
                    <Eye className="w-12 h-12 mb-4 opacity-30" />

@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { StickerPage, StickerBookMetadata } from '../../types';
-import { Sticker, Download, Scissors } from 'lucide-react';
+import { Sticker, Download, Scissors, RefreshCw } from 'lucide-react';
 
 interface StickerPageRendererProps {
   page: StickerPage;
@@ -10,6 +10,7 @@ interface StickerPageRendererProps {
 
 export const StickerPageRenderer: React.FC<StickerPageRendererProps> = ({ page, metadata }) => {
   const imageUrl = page.generatedImageUrl;
+  const isGenerating = page.isGeneratingImage;
   // A4 Ratio roughly 1:1.414 -> using 600x850
   const PREVIEW_WIDTH = 600;
   const PREVIEW_HEIGHT = 850;
@@ -29,6 +30,21 @@ export const StickerPageRenderer: React.FC<StickerPageRendererProps> = ({ page, 
                         className="max-w-full max-h-full object-contain shadow-sm rounded-sm" 
                         alt={`Sticker Sheet - ${page.theme_title}`} 
                     />
+                </div>
+             ) : isGenerating ? (
+                <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-gray-50 animate-pulse">
+                   <div className="grid grid-cols-3 gap-4 w-3/4 mb-8">
+                      <div className="aspect-square bg-gray-200 rounded-full animate-bounce delay-75"></div>
+                      <div className="aspect-square bg-gray-200 rounded-lg animate-bounce delay-150"></div>
+                      <div className="aspect-square bg-gray-200 rounded-full animate-bounce delay-100"></div>
+                      <div className="aspect-square bg-gray-200 rounded-lg animate-bounce delay-200"></div>
+                      <div className="aspect-square bg-gray-200 rounded-full animate-bounce delay-300"></div>
+                      <div className="aspect-square bg-gray-200 rounded-lg animate-bounce delay-100"></div>
+                   </div>
+                   <div className="flex items-center gap-2 text-sm font-sans font-medium uppercase tracking-widest text-gray-400">
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      Cutting Stickers...
+                   </div>
                 </div>
              ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-gray-300">

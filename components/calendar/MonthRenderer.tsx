@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { CalendarMonth, CalendarMetadata } from '../../types';
-import { Calendar as CalendarIcon, Quote } from 'lucide-react';
+import { Calendar as CalendarIcon, Quote, Image as ImageIcon } from 'lucide-react';
 
 interface MonthRendererProps {
   month: CalendarMonth;
@@ -10,6 +10,7 @@ interface MonthRendererProps {
 
 export const MonthRenderer: React.FC<MonthRendererProps> = ({ month, metadata }) => {
   const imageUrl = month.generatedImageUrl;
+  const isGenerating = month.isGeneratingImage;
   const PREVIEW_WIDTH = 600;
   const PREVIEW_HEIGHT = 900;
 
@@ -38,6 +39,13 @@ export const MonthRenderer: React.FC<MonthRendererProps> = ({ month, metadata })
         <div className="h-[50%] relative bg-gray-100 overflow-hidden group">
              {imageUrl ? (
                 <img src={imageUrl} className="w-full h-full object-cover" alt={`${month.month_name} Visual`} />
+             ) : isGenerating ? (
+                <div className="w-full h-full flex flex-col items-center justify-center bg-gray-200 animate-pulse">
+                   <ImageIcon className="w-16 h-16 text-gray-300 animate-bounce" />
+                   <div className="mt-4 text-xs font-bold text-gray-400 uppercase tracking-widest">
+                      Composing Artwork...
+                   </div>
+                </div>
              ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-gray-400">
                    <CalendarIcon className="w-12 h-12 mb-4 opacity-50" />
@@ -47,7 +55,7 @@ export const MonthRenderer: React.FC<MonthRendererProps> = ({ month, metadata })
                 </div>
              )}
              
-             {month.quote && (
+             {!isGenerating && month.quote && (
                <div className="absolute bottom-6 right-6 max-w-xs text-right text-white drop-shadow-md">
                  <Quote className="w-4 h-4 text-white/80 inline-block mr-1 transform rotate-180" />
                  <span className="font-serif text-sm italic">{month.quote}</span>
@@ -92,7 +100,6 @@ export const MonthRenderer: React.FC<MonthRendererProps> = ({ month, metadata })
                             </div>
                         );
                     })}
-                    {/* Fill remaining cells to keep grid shape if needed, or leave blank */}
                 </div>
             </div>
             

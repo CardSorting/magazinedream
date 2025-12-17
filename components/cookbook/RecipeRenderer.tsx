@@ -1,6 +1,7 @@
+
 import React from 'react';
 import { CookbookRecipe } from '../../types';
-import { Clock, Users, Flame } from 'lucide-react';
+import { Clock, Users, Flame, Utensils } from 'lucide-react';
 
 interface RecipeRendererProps {
   recipe: CookbookRecipe;
@@ -8,6 +9,8 @@ interface RecipeRendererProps {
 }
 
 export const RecipeRenderer: React.FC<RecipeRendererProps> = ({ recipe, isGenerating }) => {
+  // Use either the recipe prop's flag or the parent's passed flag
+  const isGen = isGenerating || recipe.isGeneratingImage;
   const imageUrl = recipe.generatedImageUrl;
   const PREVIEW_WIDTH = 600;
   const PREVIEW_HEIGHT = 900;
@@ -22,6 +25,31 @@ export const RecipeRenderer: React.FC<RecipeRendererProps> = ({ recipe, isGenera
         <div className="w-full h-full relative bg-gray-50 group">
              {imageUrl ? (
                 <img src={imageUrl} className="w-full h-full object-cover" alt="Recipe Page" />
+             ) : isGen ? (
+                <div className="w-full h-full flex flex-col p-12 bg-white animate-pulse">
+                   <div className="h-12 bg-gray-200 rounded w-3/4 mb-4"></div>
+                   <div className="h-4 bg-gray-200 rounded w-1/2 mb-8"></div>
+                   
+                   <div className="w-full h-64 bg-gray-100 rounded-lg mb-8 flex items-center justify-center">
+                      <Utensils className="w-12 h-12 text-gray-300" />
+                   </div>
+
+                   <div className="grid grid-cols-3 gap-8 flex-1">
+                      <div className="col-span-1 space-y-3">
+                         <div className="h-4 bg-gray-200 rounded w-full"></div>
+                         <div className="h-4 bg-gray-200 rounded w-full"></div>
+                         <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                         <div className="h-4 bg-gray-200 rounded w-full"></div>
+                      </div>
+                      <div className="col-span-2 space-y-3">
+                         <div className="h-4 bg-gray-200 rounded w-full"></div>
+                         <div className="h-4 bg-gray-200 rounded w-full"></div>
+                         <div className="h-4 bg-gray-200 rounded w-5/6"></div>
+                         <div className="h-4 bg-gray-200 rounded w-full"></div>
+                         <div className="h-4 bg-gray-200 rounded w-4/5"></div>
+                      </div>
+                   </div>
+                </div>
              ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gray-50">
                    <div className="text-sm font-serif text-gray-400 italic">
@@ -30,8 +58,8 @@ export const RecipeRenderer: React.FC<RecipeRendererProps> = ({ recipe, isGenera
                 </div>
              )}
              
-             {/* Fallback Text View (if no image yet but content exists) */}
-             {!imageUrl && recipe.ingredients && recipe.ingredients.length > 0 && (
+             {/* Fallback Text View (if no image yet but content exists and not generating) */}
+             {!imageUrl && !isGen && recipe.ingredients && recipe.ingredients.length > 0 && (
                 <div className="absolute inset-0 p-12 overflow-y-auto bg-white">
                     <h1 className="text-3xl font-serif font-bold text-gray-900 mb-2">{recipe.title}</h1>
                     <p className="font-serif italic text-gray-500 mb-8">{recipe.one_line_hook}</p>

@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { PlannerPage, PlannerMetadata } from '../../types';
-import { CheckSquare, Layout, CalendarDays, ClipboardList, Download } from 'lucide-react';
+import { CheckSquare, Layout, CalendarDays, ClipboardList, Download, PenTool } from 'lucide-react';
 
 interface PlannerPageRendererProps {
   page: PlannerPage;
@@ -10,6 +10,7 @@ interface PlannerPageRendererProps {
 
 export const PlannerPageRenderer: React.FC<PlannerPageRendererProps> = ({ page, metadata }) => {
   const imageUrl = page.generatedImageUrl;
+  const isGenerating = page.isGeneratingImage;
   // A4 / Letter Ratio
   const PREVIEW_WIDTH = 600;
   const PREVIEW_HEIGHT = 850;
@@ -29,6 +30,20 @@ export const PlannerPageRenderer: React.FC<PlannerPageRendererProps> = ({ page, 
                         className="w-full h-full object-contain" 
                         alt={`Planner Page - ${page.title}`} 
                     />
+                </div>
+             ) : isGenerating ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-12 bg-white animate-pulse">
+                   <div className="w-full h-8 bg-gray-100 rounded mb-8"></div>
+                   <div className="w-full grid grid-cols-2 gap-6 mb-6">
+                      <div className="h-32 bg-gray-100 rounded"></div>
+                      <div className="h-32 bg-gray-100 rounded"></div>
+                   </div>
+                   <div className="w-full h-48 bg-gray-100 rounded mb-6"></div>
+                   <div className="w-full h-24 bg-gray-100 rounded"></div>
+                   <div className="mt-8 flex items-center gap-2 text-gray-400 text-xs uppercase tracking-widest font-medium">
+                      <PenTool className="w-4 h-4 animate-bounce" />
+                      Structuring Layout...
+                   </div>
                 </div>
              ) : (
                 <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-gray-300 space-y-6">

@@ -9,6 +9,7 @@ interface CardRendererProps {
 
 export const CardRenderer: React.FC<CardRendererProps> = ({ card }) => {
   const imageUrl = card.generatedImageUrl;
+  const isGenerating = card.isGeneratingImage;
   // Poker size: 2.5" x 3.5" -> Aspect Ratio 5:7
   const PREVIEW_WIDTH = 350;
   const PREVIEW_HEIGHT = 490;
@@ -50,6 +51,13 @@ export const CardRenderer: React.FC<CardRendererProps> = ({ card }) => {
         <div className="flex-1 relative overflow-hidden bg-gray-100 flex items-center justify-center">
              {imageUrl ? (
                 <img src={imageUrl} className="w-full h-full object-cover" alt={card.name} />
+             ) : isGenerating ? (
+                <div className="w-full h-full flex flex-col items-center justify-center bg-gray-200 animate-pulse">
+                   <div className="w-12 h-16 bg-gray-300 rounded mb-4 animate-bounce"></div>
+                   <div className="text-xs font-sans uppercase tracking-widest text-gray-400">
+                      Illustrating...
+                   </div>
+                </div>
              ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-gray-300">
                    <Eye className="w-12 h-12 mb-4 opacity-20" />

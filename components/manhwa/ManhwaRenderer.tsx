@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { ManhwaStrip, ManhwaMetadata } from '../../types';
-import { Smartphone, Zap, MessageCircle } from 'lucide-react';
+import { Smartphone, Zap, MessageCircle, RefreshCw } from 'lucide-react';
 
 interface ManhwaRendererProps {
   strip: ManhwaStrip;
@@ -10,6 +10,7 @@ interface ManhwaRendererProps {
 
 export const ManhwaRenderer: React.FC<ManhwaRendererProps> = ({ strip, metadata }) => {
   const imageUrl = strip.generatedImageUrl;
+  const isGenerating = strip.isGeneratingImage;
   // Mobile Webtoon Ratio approximation
   const PREVIEW_WIDTH = 360;
   const PREVIEW_HEIGHT = 640;
@@ -34,6 +35,16 @@ export const ManhwaRenderer: React.FC<ManhwaRendererProps> = ({ strip, metadata 
                     className="w-full h-full object-cover" 
                     alt={`Episode ${strip.strip_number}`} 
                 />
+             ) : isGenerating ? (
+                <div className="w-full h-full flex flex-col items-center justify-center bg-gray-50 animate-pulse relative overflow-hidden">
+                   <div className="absolute inset-0 top-0 h-full w-full bg-gradient-to-b from-transparent via-gray-200 to-transparent animate-[shimmer_2s_infinite]"></div>
+                   <div className="z-10 flex flex-col items-center">
+                      <RefreshCw className="w-8 h-8 text-gray-400 animate-spin" />
+                      <div className="mt-4 text-xs font-bold text-gray-500 uppercase tracking-widest">
+                         Rendering Scroll...
+                      </div>
+                   </div>
+                </div>
              ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-gray-300 space-y-4">
                    <Smartphone className="w-12 h-12 opacity-20" />
@@ -56,7 +67,7 @@ export const ManhwaRenderer: React.FC<ManhwaRendererProps> = ({ strip, metadata 
              )}
 
              {/* Script Overlay Preview */}
-             {!imageUrl && strip.panels.length > 0 && (
+             {!imageUrl && !isGenerating && strip.panels.length > 0 && (
                  <div className="absolute inset-0 top-10 overflow-y-auto p-4 space-y-6">
                      {strip.panels.map((p, i) => (
                          <div key={i} className="border-l-2 border-gray-200 pl-3">

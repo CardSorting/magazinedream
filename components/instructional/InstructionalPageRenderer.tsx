@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { InstructionalPage, InstructionalMetadata } from '../../types';
-import { AlertTriangle, Wrench, ChevronRight, FileText } from 'lucide-react';
+import { AlertTriangle, Wrench, ChevronRight, FileText, Settings } from 'lucide-react';
 
 interface InstructionalPageRendererProps {
   page: InstructionalPage;
@@ -10,6 +10,7 @@ interface InstructionalPageRendererProps {
 
 export const InstructionalPageRenderer: React.FC<InstructionalPageRendererProps> = ({ page, metadata }) => {
   const imageUrl = page.generatedImageUrl;
+  const isGenerating = page.isGeneratingImage;
   // A4 Ratio
   const PREVIEW_WIDTH = 600;
   const PREVIEW_HEIGHT = 850;
@@ -42,6 +43,15 @@ export const InstructionalPageRenderer: React.FC<InstructionalPageRendererProps>
                         className="max-w-full max-h-full object-contain mix-blend-multiply" 
                         alt={`Diagram for ${page.title}`} 
                     />
+                ) : isGenerating ? (
+                    <div className="flex flex-col items-center justify-center w-full h-full animate-pulse">
+                       <div className="w-32 h-32 border-4 border-gray-200 rounded-lg flex items-center justify-center mb-4">
+                          <Settings className="w-12 h-12 text-gray-300 animate-spin-slow" />
+                       </div>
+                       <div className="text-xs font-mono font-bold text-gray-400 uppercase tracking-widest">
+                          Drafting Blueprint...
+                       </div>
+                    </div>
                 ) : (
                     <div className="flex flex-col items-center justify-center text-gray-300">
                         <FileText className="w-16 h-16 mb-4 opacity-20" />
