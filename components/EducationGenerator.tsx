@@ -188,16 +188,14 @@ export const EducationGenerator: React.FC = () => {
         "CHAPTER CONTENT"
       );
 
-      // 2. Generate Diagram
+      // 2. Generate Diagram Prompt
       const style = getEducationStyleById(state.selectedStyleId);
-      
-      // Prompt optimized for isolated diagram/chart
       const visualPrompt = `Academic diagram: ${content.visual_prompt}. 
       Caption: ${content.figure_caption}.
       Style: Clean, professional, textbook illustration, white background. High resolution.
       Subject: ${state.layout.metadata.subject}.`;
 
-      // Update state with content first
+      // 3. Update state with content IMMEDIATELY
       setState(prev => {
         if (!prev.layout) return prev;
         const newModules = [...prev.layout.modules];
@@ -208,14 +206,17 @@ export const EducationGenerator: React.FC = () => {
           ...content,
           layout_description: content.visual_prompt, // Map for storage
           figure_caption: content.figure_caption, // Map new field
-          isGeneratingImage: true 
+          isGeneratingImage: true // Flag image as still generating
         };
         
         newModules[mIdx] = { ...newModules[mIdx], sections: newSections };
         return { ...prev, layout: { ...prev.layout, modules: newModules } };
       });
 
-      // Async visual generation
+      // Release the main loading state so user can read text
+      setIsGeneratingSection(false);
+
+      // 4. Trigger Async Visual Generation (Background)
       generateSectionVisual(mIdx, sIdx, visualPrompt, style.imagePromptModifier);
 
     } catch (err) {
@@ -255,8 +256,6 @@ export const EducationGenerator: React.FC = () => {
         newModules[mIdx] = { ...newModules[mIdx], sections: newSections };
         return { ...prev, layout: { ...prev.layout, modules: newModules } };
       });
-    } finally {
-      setIsGeneratingSection(false);
     }
   };
 

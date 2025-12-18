@@ -31,7 +31,6 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
   const isImageGenerating = section.isGeneratingImage;
   const PREVIEW_WIDTH = 800; 
   const PREVIEW_HEIGHT = 1100;
-  // We remove fixed height to allow content to flow naturally without clustering
   
   // Custom Markdown Components for consistent styling
   const MarkdownComponents = {
@@ -183,6 +182,9 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
     </div>
   );
 
+  // If loading OR no content, show skeleton. This removes "Waiting for content generation..." state.
+  const showSkeleton = isLoading || !section.content_blocks || section.content_blocks.length === 0;
+
   return (
     <div className="w-full flex justify-center mb-16">
       <div 
@@ -217,7 +219,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
         {/* Content Flow */}
         <div className="flex-1 px-14 pb-20">
             
-            {isLoading ? renderLoadingSkeleton() : (
+            {showSkeleton ? renderLoadingSkeleton() : (
               <>
                 {/* Visual Anchor */}
                 <div className="mb-14">
@@ -230,8 +232,9 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
                               <span className="text-xs uppercase tracking-widest font-bold">Researching Visuals...</span>
                           </div>
                       ) : (
-                          <div className="w-full h-64 flex items-center justify-center text-slate-300">
-                              <span className="text-xs font-mono uppercase border-2 border-dashed border-slate-200 p-4 rounded">Figure Area</span>
+                          // Subtle placeholder without text
+                          <div className="w-full h-64 flex items-center justify-center bg-slate-50/50">
+                              <ImageIcon className="w-8 h-8 text-slate-200" />
                           </div>
                       )}
                       
@@ -247,13 +250,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
 
                 {/* Main Content Stream */}
                 <div className="mx-auto">
-                    {section.content_blocks && section.content_blocks.length > 0 ? (
-                        section.content_blocks.map((block, idx) => renderBlock(block, idx))
-                    ) : (
-                        <div className="text-center text-slate-400 italic py-12">
-                           Waiting for content generation...
-                        </div>
-                    )}
+                    {section.content_blocks && section.content_blocks.map((block, idx) => renderBlock(block, idx))}
                 </div>
 
                 {/* Assessment Section at Bottom */}
