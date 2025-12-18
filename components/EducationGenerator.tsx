@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { EducationState, EducationArtifact, EducationSection, EducationStyleId } from '../types';
 import { generateStructuredLayout, generateVisualAsset } from '../services/gemini';
 import { generateMagazinePDF } from '../lib/pdf-service';
@@ -15,7 +15,8 @@ import { LessonRenderer } from './education/LessonRenderer';
 import { 
   FileText, Image as ImageIcon, LayoutTemplate, ArrowRight, ArrowLeft, 
   CheckCircle2, Sparkles, Download, X, Upload, Palette, Library, 
-  Lock, RefreshCw, ChevronRight, GraduationCap, Layers, Plus, Trash2, GripVertical, Beaker
+  Lock, RefreshCw, ChevronRight, GraduationCap, Layers, Plus, Trash2, GripVertical, Beaker,
+  BookOpen
 } from 'lucide-react';
 
 const STEPS = [
@@ -53,11 +54,31 @@ export const EducationGenerator: React.FC = () => {
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
   const [isGeneratingSection, setIsGeneratingSection] = useState(false);
   
+  // To prevent double-firing in strict mode
+  const processingRef = useRef<string | null>(null);
+
   const { media, fileInputRef, handleFileChange, removeMedia, triggerUpload } = useMedia(true);
 
   useEffect(() => {
     setState(prev => ({ ...prev, images: media }));
   }, [media]);
+
+  // Auto-Generate Content Hook
+  useEffect(() => {
+    if (step === 4 && state.layout && !isGeneratingSection) {
+      const activeModule = state.layout.modules[activeModuleIndex];
+      const activeSection = activeModule?.sections[activeSectionIndex];
+      const sectionKey = `${activeModuleIndex}-${activeSectionIndex}`;
+
+      // Check if section is empty and we haven't processed it recently
+      const hasContent = activeSection?.content_blocks && activeSection.content_blocks.length > 0;
+      
+      if (activeSection && !hasContent && processingRef.current !== sectionKey) {
+         processingRef.current = sectionKey;
+         handleGenerateSection(activeModuleIndex, activeSectionIndex);
+      }
+    }
+  }, [step, activeModuleIndex, activeSectionIndex, state.layout, isGeneratingSection]);
 
   const handleNextStep = () => {
     const structuredTranscript = `
@@ -159,7 +180,8 @@ export const EducationGenerator: React.FC = () => {
       const content = await generateStructuredLayout<any>(
         `Format and interpret the content for Chapter: "${module.title}". 
         Use the provided Source Material to populate the 'theory', 'example', and 'critical_thinking' blocks.
-        Do NOT hallucinate information not present in the source if source is provided.`,
+        Do NOT hallucinate information not present in the source if source is provided.
+        Ensure output uses Markdown formatting.`,
         [],
         systemPrompt,
         SINGLE_SECTION_SCHEMA,
@@ -193,12 +215,14 @@ export const EducationGenerator: React.FC = () => {
         return { ...prev, layout: { ...prev.layout, modules: newModules } };
       });
 
+      // Async visual generation
       generateSectionVisual(mIdx, sIdx, visualPrompt, style.imagePromptModifier);
 
     } catch (err) {
        console.error(err);
        setState(prev => ({...prev, error: "Section generation failed"}));
        setIsGeneratingSection(false);
+       processingRef.current = null; // Reset lock on failure
     }
   };
 
@@ -489,8 +513,7 @@ export const EducationGenerator: React.FC = () => {
     
     const activeModule = state.layout.modules[activeModuleIndex];
     const activeSection = activeModule?.sections[activeSectionIndex];
-    const isCompleted = activeSection?.content_blocks?.length > 0;
-
+    
     return (
       <div className="max-w-7xl mx-auto animate-in zoom-in-95 duration-500 h-[calc(100vh-140px)] flex gap-6">
           
@@ -570,36 +593,27 @@ export const EducationGenerator: React.FC = () => {
                 </div>
 
                 <div className="flex gap-2">
-                  {!isCompleted && !isGeneratingSection && (
-                    <Button 
-                      onClick={() => handleGenerateSection(activeModuleIndex, activeSectionIndex)}
-                      className="bg-blue-600 hover:bg-blue-700 h-9 text-xs"
-                    >
-                      <Sparkles className="w-3 h-3" /> Format Content
-                    </Button>
-                  )}
-                  
                   {isGeneratingSection && (
                     <div className="flex items-center gap-2 text-blue-600 text-sm font-bold bg-blue-50 px-4 py-2 rounded-lg animate-pulse">
                        <RefreshCw className="w-4 h-4 animate-spin" />
-                       Formatting...
+                       Formatting Content...
                     </div>
                   )}
 
-                  {isCompleted && !isGeneratingSection && (
+                  {!isGeneratingSection && (
                     <>
                       <Button 
                         variant="secondary"
                         onClick={() => handleGenerateSection(activeModuleIndex, activeSectionIndex)}
                         className="h-9 text-xs"
                       >
-                        <RefreshCw className="w-3 h-3" /> Update
+                        <RefreshCw className="w-3 h-3" /> Regenerate
                       </Button>
                       <Button 
                         onClick={handleApproveAndNext}
                         className="bg-green-600 hover:bg-green-700 h-9 text-xs"
                       >
-                        Approve & Next <ChevronRight className="w-3 h-3" />
+                        Next Chapter <ChevronRight className="w-3 h-3" />
                       </Button>
                     </>
                   )}
@@ -614,29 +628,11 @@ export const EducationGenerator: React.FC = () => {
                           key={`${activeModuleIndex}-${activeSectionIndex}`} 
                           section={activeSection} 
                           moduleTitle={activeModule.title}
+                          isLoading={isGeneratingSection}
                         />
                     </div>
                  ) : (
                     <div className="flex items-center justify-center text-gray-400">Select a section</div>
-                 )}
-                 
-                 {/* Empty State Overlay */}
-                 {!isCompleted && !isGeneratingSection && (
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
-                       <div className="bg-white p-6 rounded-2xl shadow-xl border border-blue-100 flex flex-col items-center max-w-sm">
-                          <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                             <Beaker className="w-6 h-6 text-blue-600" />
-                          </div>
-                          <h4 className="font-bold text-gray-900 mb-2">Chapter Ready</h4>
-                          <p className="text-sm text-gray-500 mb-6">Format the content from your source material into an academic layout.</p>
-                          <Button 
-                            onClick={() => handleGenerateSection(activeModuleIndex, activeSectionIndex)}
-                            className="bg-blue-600 hover:bg-blue-700 w-full"
-                          >
-                            <Sparkles className="w-4 h-4" /> Start Formatting
-                          </Button>
-                       </div>
-                    </div>
                  )}
              </div>
 
