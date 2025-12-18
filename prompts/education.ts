@@ -117,7 +117,7 @@ export const SINGLE_SECTION_SCHEMA = {
           block_type: { type: Type.STRING, enum: ['theory', 'example', 'diagram_desc', 'historical_context', 'code_snippet', 'formula', 'critical_thinking'] },
           content: { 
             type: Type.STRING,
-            description: "The content text. MUST use Markdown formatting (bold key terms, lists, headers) to be readable. Do NOT output plain text blocks."
+            description: "The content text. MUST use Markdown. Keep paragraphs short (max 4-5 sentences). Use Headers (###) to separate ideas within blocks."
           }
         },
         required: ["block_type", "content"]
@@ -169,13 +169,13 @@ export const getSectionExpansionPrompt = (styleId: EducationStyleId, context: st
   return buildSystemPrompt(
     "Academic Editor & Illustrator",
     [
-      "You are an 'Interpreter' for the learner. Your goal is to make the content accessible and engaging.",
-      "CONTENT PRESERVATION: Use the provided source material as the core, but FORMAT it for readability.",
-      "FORMATTING RULES: You MUST use Markdown within the 'content' strings. Use **bold** for definitions and key terms. Use bullet points for lists.",
-      "BLOCK BREAKDOWN: Break long paragraphs into multiple 'theory' blocks. Intersperse 'example', 'historical_context', or 'critical_thinking' blocks to act as a companion guide.",
-      "VISUALIZATION: Create a 'visual_prompt' describing a diagram that simplifies a complex concept from the text."
+      "You are an 'Interpreter' for the learner. Your goal is to make dense source material accessible and engaging.",
+      "FORMATTING IS CRITICAL: Do NOT output long walls of text. Break content into short paragraphs.",
+      "STRUCTURE: Use Markdown headers (###), bold text (**bold**), and bullet lists (-) to structure the 'content'.",
+      "BLOCK VARIETY: Interleave 'theory' blocks with 'example' or 'historical_context' blocks to break up the visual flow.",
+      "VISUALIZATION: Create a 'visual_prompt' describing a specific diagram/chart that simplifies a concept from the text."
     ],
     style,
-    `CONTEXT:\n${context}\n\nBalance the density of the source material with abstract, helpful breakdowns.`
+    `CONTEXT:\n${context}\n\nBalance the density of the source material with abstract, helpful breakdowns. Keep it readable.`
   );
 };
