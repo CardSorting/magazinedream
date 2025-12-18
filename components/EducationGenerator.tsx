@@ -67,10 +67,10 @@ export const EducationGenerator: React.FC = () => {
       Difficulty Level: ${formData.difficulty}
       
       === START SOURCE MATERIAL ===
-      ${formData.sourceMaterial || "No specific source text provided. Generate content based on the module titles."}
+      ${formData.sourceMaterial || "No specific source text provided. Generate content based on the chapter titles."}
       === END SOURCE MATERIAL ===
 
-      Proposed Modules:
+      Proposed Chapters:
       ${formData.modules.map((mod, i) => `${i + 1}. ${mod}`).join('\n')}
     `;
     setState(prev => ({ ...prev, transcript: structuredTranscript }));
@@ -96,7 +96,7 @@ export const EducationGenerator: React.FC = () => {
   // STEP 1: BLUEPRINT (MANUAL CONSTRUCTION)
   const handleGenerateBlueprint = () => {
     // Instead of using AI to generate a plan (which might hallucinate/overwrite content),
-    // we manually construct the structure from the user's defined modules.
+    // we manually construct the structure from the user's defined chapters (modules).
     
     const manualArtifact: EducationArtifact = {
       metadata: {
@@ -146,8 +146,9 @@ export const EducationGenerator: React.FC = () => {
         Course: ${state.layout.metadata.title}
         Subject: ${state.layout.metadata.subject}
         Audience: ${state.layout.metadata.target_audience}
-        Module: ${module.title}
+        Chapter: ${module.title}
         
+        FULL SOURCE MATERIAL CONTEXT:
         ${state.transcript}
       `;
 
@@ -156,11 +157,13 @@ export const EducationGenerator: React.FC = () => {
       // 1. Generate Content
       // Cast to 'any' to handle the mapping between schema field 'visual_prompt' and type field 'layout_description'
       const content = await generateStructuredLayout<any>(
-        `Format content for module: ${module.title}. Only include relevant info from source material.`,
+        `Format and interpret the content for Chapter: "${module.title}". 
+        Use the provided Source Material to populate the 'theory', 'example', and 'critical_thinking' blocks.
+        Do NOT hallucinate information not present in the source if source is provided.`,
         [],
         systemPrompt,
         SINGLE_SECTION_SCHEMA,
-        "SECTION CONTENT"
+        "CHAPTER CONTENT"
       );
 
       // 2. Generate Diagram
@@ -275,7 +278,7 @@ export const EducationGenerator: React.FC = () => {
            </div>
            <h2 className="text-3xl font-serif font-bold text-gray-900">Academic Producer</h2>
            <p className="text-gray-500 mt-2 text-sm leading-relaxed max-w-md">
-             Design a comprehensive curriculum. Input your source material to preserve key definitions and text.
+             Design a comprehensive curriculum. Input your source material (notes, chapters, papers) to preserve key text.
            </p>
         </div>
         
@@ -316,10 +319,10 @@ export const EducationGenerator: React.FC = () => {
            </div>
            
            <div className="group">
-             <label className="block text-xs font-bold text-blue-400 mb-1.5 uppercase tracking-widest font-serif">Source Material / Notes</label>
+             <label className="block text-xs font-bold text-blue-400 mb-1.5 uppercase tracking-widest font-serif">Source Material / Chapter Content</label>
              <textarea 
                className="w-full p-3 bg-white border border-blue-100 rounded-lg focus:ring-2 focus:ring-blue-200 outline-none font-mono text-sm h-32 resize-none placeholder:text-gray-300"
-               placeholder="Paste your lecture notes, syllabus text, or raw content here to preserve it in the generated lessons..."
+               placeholder="Paste your full chapter text, lecture notes, or raw content here. The AI will format this content into the generated pages..."
                value={formData.sourceMaterial}
                onChange={(e) => setFormData(prev => ({ ...prev, sourceMaterial: e.target.value }))}
              />
@@ -333,15 +336,15 @@ export const EducationGenerator: React.FC = () => {
         </div>
       </div>
 
-      {/* RIGHT PANE: Modules */}
+      {/* RIGHT PANE: Chapters */}
       <div className="w-full md:w-[420px] bg-slate-50 p-8 flex flex-col border-l border-blue-100">
          <div className="flex justify-between items-end mb-6">
            <div>
-              <h3 className="font-bold text-blue-900 font-serif uppercase tracking-wider text-sm">Course Modules</h3>
+              <h3 className="font-bold text-blue-900 font-serif uppercase tracking-wider text-sm">Course Chapters</h3>
               <p className="text-xs text-gray-400 mt-1">Topic Breakdown</p>
            </div>
            <span className="bg-white border border-blue-200 px-3 py-1 rounded-full text-[10px] font-bold text-blue-600 font-mono">
-              {formData.modules.length} MODS
+              {formData.modules.length} CHAPS
            </span>
          </div>
          
@@ -352,10 +355,10 @@ export const EducationGenerator: React.FC = () => {
                   <GripVertical className="w-4 h-4" />
                </div>
                <div className="flex-1">
-                  <div className="text-[10px] font-mono text-blue-300 mb-1 uppercase">Module {String(idx + 1).padStart(2, '0')}</div>
+                  <div className="text-[10px] font-mono text-blue-300 mb-1 uppercase">Chapter {String(idx + 1).padStart(2, '0')}</div>
                   <input 
                     className="w-full text-sm font-medium text-gray-900 bg-transparent border-none p-0 focus:ring-0 placeholder:text-slate-300"
-                    placeholder="Topic Name..."
+                    placeholder="Chapter Title..."
                     value={mod}
                     onChange={(e) => updateModule(idx, e.target.value)}
                   />
@@ -375,7 +378,7 @@ export const EducationGenerator: React.FC = () => {
            onClick={addModule}
            className="mt-4 w-full py-3 border border-dashed border-blue-300 rounded-lg text-blue-500 font-bold text-xs uppercase hover:bg-blue-50 transition-all flex items-center justify-center gap-2"
          >
-           <Plus className="w-4 h-4" /> Add Topic
+           <Plus className="w-4 h-4" /> Add Chapter
          </button>
       </div>
     </div>
@@ -502,7 +505,7 @@ export const EducationGenerator: React.FC = () => {
                {state.layout.modules.map((mod, mIdx) => (
                  <div key={mIdx}>
                     <div className="px-3 py-2 text-xs font-bold text-blue-600 uppercase tracking-widest sticky top-0 bg-white z-10 flex items-center justify-between">
-                       <span>Module {mod.module_number}</span>
+                       <span>Chapter {mod.module_number}</span>
                        <GraduationCap className="w-3 h-3 opacity-50" />
                     </div>
                     <div className="space-y-1">
@@ -560,7 +563,7 @@ export const EducationGenerator: React.FC = () => {
              <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
                    <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-bold uppercase">
-                      Module {activeModule.module_number}
+                      Chapter {activeModule.module_number}
                    </span>
                    <span className="text-gray-400 text-sm">/</span>
                    <span className="font-bold text-gray-900 text-sm font-serif">{activeSection.title}</span>
@@ -624,7 +627,7 @@ export const EducationGenerator: React.FC = () => {
                           <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
                              <Beaker className="w-6 h-6 text-blue-600" />
                           </div>
-                          <h4 className="font-bold text-gray-900 mb-2">Section Ready</h4>
+                          <h4 className="font-bold text-gray-900 mb-2">Chapter Ready</h4>
                           <p className="text-sm text-gray-500 mb-6">Format the content from your source material into an academic layout.</p>
                           <Button 
                             onClick={() => handleGenerateSection(activeModuleIndex, activeSectionIndex)}

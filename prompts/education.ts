@@ -117,7 +117,7 @@ export const SINGLE_SECTION_SCHEMA = {
           block_type: { type: Type.STRING, enum: ['theory', 'example', 'diagram_desc', 'historical_context', 'code_snippet', 'formula', 'critical_thinking'] },
           content: { 
             type: Type.STRING,
-            description: "The actual text content. If source material was provided, this must remain verbatim or very close to original."
+            description: "The content text. MUST use Markdown formatting (bold key terms, lists, headers) to be readable. Do NOT output plain text blocks."
           }
         },
         required: ["block_type", "content"]
@@ -156,7 +156,7 @@ export const getEducationBlueprintSystemPrompt = (styleId: EducationStyleId): st
     [
       "Analyze the subject, audience, and provided source material.",
       "Design a comprehensive curriculum blueprint.",
-      "Break down into Modules and specific Sections.",
+      "Break down into Chapters (Modules) and specific Sections.",
       "If source material is provided, structure the blueprint to cover that material efficiently."
     ],
     style,
@@ -169,13 +169,13 @@ export const getSectionExpansionPrompt = (styleId: EducationStyleId, context: st
   return buildSystemPrompt(
     "Academic Editor & Illustrator",
     [
-      "You are processing a section of an academic text.",
-      "CONTENT PRESERVATION RULE: You MUST output the 'content_blocks' using the text provided in the source material. Do NOT rewrite, summarize, or change the voice. Use the text exactly as provided, splitting it into logical blocks (theory, example, etc.).",
-      "If the source text is just a topic, then generate content. BUT if there is actual source text inside '=== BEGIN SOURCE MATERIAL ===', PRESERVE IT.",
-      "VISUALIZATION RULE: Create a 'visual_prompt' describing a diagram or illustration that represents the concepts in the text.",
-      "ACTIVITIES: Generate 1-2 assessment questions based on the text."
+      "You are an 'Interpreter' for the learner. Your goal is to make the content accessible and engaging.",
+      "CONTENT PRESERVATION: Use the provided source material as the core, but FORMAT it for readability.",
+      "FORMATTING RULES: You MUST use Markdown within the 'content' strings. Use **bold** for definitions and key terms. Use bullet points for lists.",
+      "BLOCK BREAKDOWN: Break long paragraphs into multiple 'theory' blocks. Intersperse 'example', 'historical_context', or 'critical_thinking' blocks to act as a companion guide.",
+      "VISUALIZATION: Create a 'visual_prompt' describing a diagram that simplifies a complex concept from the text."
     ],
     style,
-    `CONTEXT:\n${context}\n\nREMEMBER: The user wants their original text displayed verbatim, but with a new AI-generated diagram.`
+    `CONTEXT:\n${context}\n\nBalance the density of the source material with abstract, helpful breakdowns.`
   );
 };
