@@ -68,8 +68,9 @@ export const EducationGenerator: React.FC = () => {
       Target Audience: ${formData.audience}
       Difficulty Level: ${formData.difficulty}
       
-      SOURCE MATERIAL / NOTES:
-      ${formData.sourceMaterial || "No specific source text provided. Generate based on topic."}
+      === START SOURCE MATERIAL ===
+      ${formData.sourceMaterial || "No specific source text provided. Generate content based on the module titles."}
+      === END SOURCE MATERIAL ===
 
       Proposed Modules:
       ${formData.modules.map((mod, i) => `${i + 1}. ${mod}`).join('\n')}
@@ -161,7 +162,6 @@ export const EducationGenerator: React.FC = () => {
         Section: ${section.title}
         Goal: ${section.learning_goal}
 
-        FULL SOURCE CONTEXT:
         ${state.transcript}
       `;
 

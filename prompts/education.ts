@@ -115,7 +115,10 @@ export const SINGLE_SECTION_SCHEMA = {
         type: Type.OBJECT,
         properties: {
           block_type: { type: Type.STRING, enum: ['theory', 'example', 'diagram_desc', 'historical_context', 'code_snippet', 'formula', 'critical_thinking'] },
-          content: { type: Type.STRING }
+          content: { 
+            type: Type.STRING,
+            description: "The actual text content. If source material was provided, this must remain verbatim or very close to original."
+          }
         },
         required: ["block_type", "content"]
       }
@@ -164,16 +167,15 @@ export const getEducationBlueprintSystemPrompt = (styleId: EducationStyleId): st
 export const getSectionExpansionPrompt = (styleId: EducationStyleId, context: string): string => {
   const style = getEducationStyleById(styleId);
   return buildSystemPrompt(
-    "Educational Content Author",
+    "Academic Editor & Illustrator",
     [
-      "Write the full content for ONE specific section.",
-      "Adhere to the academic style (Textbook, Lab Manual, etc).",
-      "CRITICAL: If source text is provided in the context, PRESERVE IT. Do not rewrite it significantly; format it into 'content_blocks'.",
-      "If no source text is provided, generate clear explanations, examples, and activities based on the learning goal.",
-      "Write a 'visual_prompt' that describes a specific DIAGRAM or ILLUSTRATION for this section. Do NOT describe a text-heavy page. Focus on the visual data.",
-      "Provide a 'figure_caption' for the diagram."
+      "You are processing a section of an academic text.",
+      "CONTENT PRESERVATION RULE: You MUST output the 'content_blocks' using the text provided in the source material. Do NOT rewrite, summarize, or change the voice. Use the text exactly as provided, splitting it into logical blocks (theory, example, etc.).",
+      "If the source text is just a topic, then generate content. BUT if there is actual source text inside '=== BEGIN SOURCE MATERIAL ===', PRESERVE IT.",
+      "VISUALIZATION RULE: Create a 'visual_prompt' describing a diagram or illustration that represents the concepts in the text.",
+      "ACTIVITIES: Generate 1-2 assessment questions based on the text."
     ],
     style,
-    `CONTEXT:\n${context}\n\nMake it rigorous yet accessible.`
+    `CONTEXT:\n${context}\n\nREMEMBER: The user wants their original text displayed verbatim, but with a new AI-generated diagram.`
   );
 };
