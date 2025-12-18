@@ -6,9 +6,7 @@ import { generateMagazinePDF } from '../lib/pdf-service';
 import { useMedia } from '../hooks/use-media';
 import { 
   EDUCATION_STYLES, 
-  EDUCATION_BLUEPRINT_SCHEMA, 
   SINGLE_SECTION_SCHEMA, 
-  getEducationBlueprintSystemPrompt, 
   getSectionExpansionPrompt, 
   getEducationStyleById 
 } from '../prompts/education';
@@ -95,55 +93,45 @@ export const EducationGenerator: React.FC = () => {
     setFormData(prev => ({ ...prev, modules: newModules }));
   };
 
-  // STEP 1: BLUEPRINT
-  const handleGenerateBlueprint = async () => {
-    if (!state.transcript.trim()) {
-      setState(prev => ({ ...prev, error: "Please describe your course goals." }));
-      return;
-    }
+  // STEP 1: BLUEPRINT (MANUAL CONSTRUCTION)
+  const handleGenerateBlueprint = () => {
+    // Instead of using AI to generate a plan (which might hallucinate/overwrite content),
+    // we manually construct the structure from the user's defined modules.
     
-    setState(prev => ({ ...prev, isGeneratingPlan: true, error: null, layout: null }));
+    const manualArtifact: EducationArtifact = {
+      metadata: {
+        title: formData.title,
+        subject: formData.subject,
+        target_audience: formData.audience,
+        difficulty_level: formData.difficulty
+      },
+      course_overview: formData.sourceMaterial ? "Derived from source material." : "User defined curriculum.",
+      modules: formData.modules.map((modTitle, index) => ({
+        module_number: index + 1,
+        title: modTitle,
+        description: "",
+        sections: [
+          {
+            section_number: 1,
+            title: "Content", // Default section title
+            learning_goal: "Key concepts",
+            content_blocks: [],
+            activities: [],
+            isGeneratingImage: false
+          }
+        ]
+      }))
+    };
 
-    try {
-      const systemPrompt = getEducationBlueprintSystemPrompt(state.selectedStyleId);
-
-      const artifact = await generateStructuredLayout<EducationArtifact>(
-        state.transcript, 
-        state.images, 
-        systemPrompt, 
-        EDUCATION_BLUEPRINT_SCHEMA,
-        "ACADEMIC BLUEPRINT"
-      );
-      
-      // Initialize sections with empty content
-      const modulesWithStatus = (artifact.modules || []).map(mod => ({
-        ...mod,
-        sections: (mod.sections || []).map(section => ({
-          ...section,
-          content_blocks: [],
-          activities: [],
-          isGeneratingImage: false
-        }))
-      }));
-
-      setState(prev => ({ 
-        ...prev, 
-        layout: { ...artifact, modules: modulesWithStatus }, 
-        isGeneratingPlan: false 
-      }));
-      
-      setStep(4);
-      setActiveModuleIndex(0);
-      setActiveSectionIndex(0);
-
-    } catch (err) {
-      console.error(err);
-      setState(prev => ({ 
-        ...prev, 
-        isGeneratingPlan: false, 
-        error: err instanceof Error ? err.message : "Failed to generate course blueprint" 
-      }));
-    }
+    setState(prev => ({ 
+      ...prev, 
+      layout: manualArtifact, 
+      isGeneratingPlan: false 
+    }));
+    
+    setStep(4);
+    setActiveModuleIndex(0);
+    setActiveSectionIndex(0);
   };
 
   // STEP 2: BUILD SECTION
@@ -158,10 +146,8 @@ export const EducationGenerator: React.FC = () => {
         Course: ${state.layout.metadata.title}
         Subject: ${state.layout.metadata.subject}
         Audience: ${state.layout.metadata.target_audience}
-        Module: ${module.title} - ${module.description}
-        Section: ${section.title}
-        Goal: ${section.learning_goal}
-
+        Module: ${module.title}
+        
         ${state.transcript}
       `;
 
@@ -170,7 +156,7 @@ export const EducationGenerator: React.FC = () => {
       // 1. Generate Content
       // Cast to 'any' to handle the mapping between schema field 'visual_prompt' and type field 'layout_description'
       const content = await generateStructuredLayout<any>(
-        `Create content for section: ${section.title}`,
+        `Format content for module: ${module.title}. Only include relevant info from source material.`,
         [],
         systemPrompt,
         SINGLE_SECTION_SCHEMA,
@@ -489,7 +475,7 @@ export const EducationGenerator: React.FC = () => {
             <ArrowLeft className="w-4 h-4" /> Back
          </Button>
          <Button onClick={handleGenerateBlueprint} isLoading={state.isGeneratingPlan}>
-            <Sparkles className="w-4 h-4" /> Generate Blueprint
+            <Layers className="w-4 h-4" /> Compile Course
          </Button>
       </div>
     </div>
@@ -586,14 +572,14 @@ export const EducationGenerator: React.FC = () => {
                       onClick={() => handleGenerateSection(activeModuleIndex, activeSectionIndex)}
                       className="bg-blue-600 hover:bg-blue-700 h-9 text-xs"
                     >
-                      <Sparkles className="w-3 h-3" /> Create Content
+                      <Sparkles className="w-3 h-3" /> Format Content
                     </Button>
                   )}
                   
                   {isGeneratingSection && (
                     <div className="flex items-center gap-2 text-blue-600 text-sm font-bold bg-blue-50 px-4 py-2 rounded-lg animate-pulse">
                        <RefreshCw className="w-4 h-4 animate-spin" />
-                       Researching...
+                       Formatting...
                     </div>
                   )}
 
@@ -638,13 +624,13 @@ export const EducationGenerator: React.FC = () => {
                           <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
                              <Beaker className="w-6 h-6 text-blue-600" />
                           </div>
-                          <h4 className="font-bold text-gray-900 mb-2">Section Outline Ready</h4>
-                          <p className="text-sm text-gray-500 mb-6">Generate the full academic text, diagrams, and activities.</p>
+                          <h4 className="font-bold text-gray-900 mb-2">Section Ready</h4>
+                          <p className="text-sm text-gray-500 mb-6">Format the content from your source material into an academic layout.</p>
                           <Button 
                             onClick={() => handleGenerateSection(activeModuleIndex, activeSectionIndex)}
                             className="bg-blue-600 hover:bg-blue-700 w-full"
                           >
-                            <Sparkles className="w-4 h-4" /> Start Writing
+                            <Sparkles className="w-4 h-4" /> Start Formatting
                           </Button>
                        </div>
                     </div>
