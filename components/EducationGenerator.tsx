@@ -44,6 +44,7 @@ export const EducationGenerator: React.FC = () => {
     subject: 'History',
     audience: 'University Undergrad',
     difficulty: 'Intermediate',
+    sourceMaterial: '',
     modules: ['Table of Contents', 'Foundations & Theory', 'Practical Applications', 'Glossary', 'Index']
   });
 
@@ -66,6 +67,10 @@ export const EducationGenerator: React.FC = () => {
       Subject Domain: ${formData.subject}
       Target Audience: ${formData.audience}
       Difficulty Level: ${formData.difficulty}
+      
+      SOURCE MATERIAL / NOTES:
+      ${formData.sourceMaterial || "No specific source text provided. Generate based on topic."}
+
       Proposed Modules:
       ${formData.modules.map((mod, i) => `${i + 1}. ${mod}`).join('\n')}
     `;
@@ -155,6 +160,9 @@ export const EducationGenerator: React.FC = () => {
         Module: ${module.title} - ${module.description}
         Section: ${section.title}
         Goal: ${section.learning_goal}
+
+        FULL SOURCE CONTEXT:
+        ${state.transcript}
       `;
 
       const systemPrompt = getSectionExpansionPrompt(state.selectedStyleId, courseContext);
@@ -281,7 +289,7 @@ export const EducationGenerator: React.FC = () => {
            </div>
            <h2 className="text-3xl font-serif font-bold text-gray-900">Academic Producer</h2>
            <p className="text-gray-500 mt-2 text-sm leading-relaxed max-w-md">
-             Design a comprehensive curriculum for any subject. From quantum physics to 19th-century literature.
+             Design a comprehensive curriculum. Input your source material to preserve key definitions and text.
            </p>
         </div>
         
@@ -319,6 +327,16 @@ export const EducationGenerator: React.FC = () => {
                   <option value="K-12">K-12 Education</option>
                 </select>
              </div>
+           </div>
+           
+           <div className="group">
+             <label className="block text-xs font-bold text-blue-400 mb-1.5 uppercase tracking-widest font-serif">Source Material / Notes</label>
+             <textarea 
+               className="w-full p-3 bg-white border border-blue-100 rounded-lg focus:ring-2 focus:ring-blue-200 outline-none font-mono text-sm h-32 resize-none placeholder:text-gray-300"
+               placeholder="Paste your lecture notes, syllabus text, or raw content here to preserve it in the generated lessons..."
+               value={formData.sourceMaterial}
+               onChange={(e) => setFormData(prev => ({ ...prev, sourceMaterial: e.target.value }))}
+             />
            </div>
         </div>
 

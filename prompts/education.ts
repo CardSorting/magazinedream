@@ -151,10 +151,10 @@ export const getEducationBlueprintSystemPrompt = (styleId: EducationStyleId): st
   return buildSystemPrompt(
     "Academic Curriculum Designer",
     [
-      "Analyze the subject and audience.",
+      "Analyze the subject, audience, and provided source material.",
       "Design a comprehensive curriculum blueprint.",
       "Break down into Modules and specific Sections.",
-      "DO NOT generate the full lesson content yet."
+      "If source material is provided, structure the blueprint to cover that material efficiently."
     ],
     style,
     "Ensure the curriculum follows a logical progression from foundational to advanced."
@@ -168,7 +168,8 @@ export const getSectionExpansionPrompt = (styleId: EducationStyleId, context: st
     [
       "Write the full content for ONE specific section.",
       "Adhere to the academic style (Textbook, Lab Manual, etc).",
-      "Generate clear explanations, examples, and activities.",
+      "CRITICAL: If source text is provided in the context, PRESERVE IT. Do not rewrite it significantly; format it into 'content_blocks'.",
+      "If no source text is provided, generate clear explanations, examples, and activities based on the learning goal.",
       "Write a 'visual_prompt' that describes a specific DIAGRAM or ILLUSTRATION for this section. Do NOT describe a text-heavy page. Focus on the visual data.",
       "Provide a 'figure_caption' for the diagram."
     ],
