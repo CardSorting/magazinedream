@@ -57,19 +57,9 @@ export const ChapterRenderer: React.FC<ChapterRendererProps> = ({ chapter, metad
 
             {/* Text Body */}
             {isGenerating ? (
-                <div className="space-y-6 animate-pulse px-2">
-                    <div className="h-4 bg-gray-200 rounded w-full"></div>
-                    <div className="h-4 bg-gray-200 rounded w-full"></div>
-                    <div className="h-4 bg-gray-200 rounded w-11/12"></div>
-                    <div className="h-4 bg-gray-200 rounded w-full"></div>
-                    <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                    <div className="h-4 bg-gray-200 rounded w-full"></div>
-                    <div className="h-4 bg-gray-200 rounded w-5/6"></div>
-                    
-                    <div className="flex justify-center mt-12 text-gray-400 gap-2 items-center">
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span className="text-xs font-serif italic">Writing manuscript...</span>
-                    </div>
+                <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-3">
+                    <Loader2 className="w-8 h-8 animate-spin text-gray-300" />
+                    <span className="text-xs font-serif italic">Writing manuscript...</span>
                 </div>
             ) : content ? (
                 <div>

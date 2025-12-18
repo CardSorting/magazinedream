@@ -151,39 +151,15 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
     }
   };
 
-  const renderLoadingSkeleton = () => (
-    <div className="p-12 animate-pulse space-y-8 min-h-[800px]">
-       {/* Fake Figure */}
-       <div className="w-full h-64 bg-slate-100 rounded-xl flex items-center justify-center">
-          <Beaker className="w-12 h-12 text-slate-200" />
-       </div>
-       
-       {/* Text Lines */}
-       <div className="space-y-4 pt-4">
-          <div className="h-4 bg-slate-100 rounded w-full"></div>
-          <div className="h-4 bg-slate-100 rounded w-5/6"></div>
-          <div className="h-4 bg-slate-100 rounded w-full"></div>
-          <div className="h-4 bg-slate-100 rounded w-4/5"></div>
-       </div>
-
-       {/* Fake Info Block */}
-       <div className="h-40 bg-blue-50 rounded-xl w-full border border-blue-100 mt-8"></div>
-
-       <div className="space-y-4 pt-4">
-          <div className="h-4 bg-slate-100 rounded w-full"></div>
-          <div className="h-4 bg-slate-100 rounded w-11/12"></div>
-          <div className="h-4 bg-slate-100 rounded w-full"></div>
-       </div>
-
-       <div className="flex justify-center mt-12 text-slate-400 gap-2 items-center text-sm font-medium">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          <span>Analyzing source material & formatting...</span>
-       </div>
+  const renderSimpleLoader = () => (
+    <div className="h-[800px] flex flex-col items-center justify-center text-slate-400 gap-4">
+       <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
+       <span className="text-sm font-medium uppercase tracking-widest">Constructing Lesson...</span>
     </div>
   );
 
-  // If loading OR no content, show skeleton.
-  const showSkeleton = isLoading || !section.content_blocks || section.content_blocks.length === 0;
+  // If loading OR no content, show loader.
+  const showLoader = isLoading || !section.content_blocks || section.content_blocks.length === 0;
 
   return (
     <div className="w-full flex justify-center mb-16">
@@ -219,7 +195,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
         {/* Content Flow */}
         <div className="flex-1 px-14 pb-20">
             
-            {showSkeleton ? renderLoadingSkeleton() : (
+            {showLoader ? renderSimpleLoader() : (
               <>
                 {/* Visual Anchor */}
                 <div className="mb-14">

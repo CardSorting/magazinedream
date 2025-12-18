@@ -26,19 +26,12 @@ export const PageRenderer: React.FC<PageRendererProps> = ({ page, metadata }) =>
              {imageUrl ? (
                 <img src={imageUrl} className="w-full h-full object-cover" alt="Magazine Spread" />
              ) : isGenerating ? (
-                <div className="w-full h-full flex flex-col items-center justify-center p-12 bg-gray-100 animate-pulse">
-                   <div className="w-full h-64 bg-gray-200 rounded-lg mb-8 relative overflow-hidden">
-                      <div className="absolute inset-0 bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 animate-[shimmer_1.5s_infinite]"></div>
-                   </div>
-                   <div className="space-y-4 w-full">
-                      <div className="h-8 bg-gray-200 rounded w-3/4"></div>
-                      <div className="h-4 bg-gray-200 rounded w-full"></div>
-                      <div className="h-4 bg-gray-200 rounded w-full"></div>
-                      <div className="h-4 bg-gray-200 rounded w-5/6"></div>
-                   </div>
-                   <div className="mt-auto flex items-center gap-2 text-gray-400 text-xs font-medium uppercase tracking-widest">
-                      <RefreshCw className="w-3 h-3 animate-spin" />
-                      Typesetting Layout...
+                <div className="w-full h-full flex flex-col items-center justify-center p-12 bg-gray-100">
+                   <div className="flex flex-col items-center gap-3">
+                      <RefreshCw className="w-8 h-8 animate-spin text-gray-400" />
+                      <div className="text-gray-500 text-xs font-medium uppercase tracking-widest">
+                         Typesetting Layout...
+                      </div>
                    </div>
                 </div>
              ) : (
