@@ -34,16 +34,16 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
   
   // Custom Markdown Components for consistent styling
   const MarkdownComponents = {
-    p: ({children}: any) => <p className="mb-4 leading-relaxed text-slate-800">{children}</p>,
-    strong: ({children}: any) => <span className="font-bold text-slate-900 bg-yellow-100/80 px-1 rounded-sm">{children}</span>,
-    ul: ({children}: any) => <ul className="list-disc pl-5 mb-6 space-y-2 text-slate-800">{children}</ul>,
-    ol: ({children}: any) => <ol className="list-decimal pl-5 mb-6 space-y-2 text-slate-800">{children}</ol>,
+    p: ({children}: any) => <p className="mb-4 leading-relaxed text-gray-900">{children}</p>,
+    strong: ({children}: any) => <span className="font-bold text-black bg-yellow-100/80 px-1 rounded-sm">{children}</span>,
+    ul: ({children}: any) => <ul className="list-disc pl-5 mb-6 space-y-2 text-gray-900">{children}</ul>,
+    ol: ({children}: any) => <ol className="list-decimal pl-5 mb-6 space-y-2 text-gray-900">{children}</ol>,
     li: ({children}: any) => <li className="pl-1 leading-relaxed">{children}</li>,
-    h1: ({children}: any) => <h3 className="font-serif font-bold text-2xl mb-4 mt-8 text-slate-900 border-b border-slate-100 pb-2">{children}</h3>,
-    h2: ({children}: any) => <h4 className="font-serif font-bold text-xl mb-3 mt-6 text-slate-800">{children}</h4>,
-    h3: ({children}: any) => <h5 className="font-bold text-lg mb-2 mt-4 text-slate-800">{children}</h5>,
+    h1: ({children}: any) => <h3 className="font-serif font-bold text-2xl mb-4 mt-8 text-black border-b border-slate-100 pb-2">{children}</h3>,
+    h2: ({children}: any) => <h4 className="font-serif font-bold text-xl mb-3 mt-6 text-gray-800">{children}</h4>,
+    h3: ({children}: any) => <h5 className="font-bold text-lg mb-2 mt-4 text-gray-800">{children}</h5>,
     blockquote: ({children}: any) => (
-      <blockquote className="border-l-4 border-blue-200 pl-4 italic text-slate-600 my-6 bg-slate-50 py-2 pr-2 rounded-r">
+      <blockquote className="border-l-4 border-blue-200 pl-4 italic text-gray-600 my-6 bg-slate-50 py-2 pr-2 rounded-r">
         {children}
       </blockquote>
     ),
@@ -61,7 +61,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
               </div>
               <span className="text-xs font-bold uppercase tracking-widest text-blue-700">Real World Application</span>
             </div>
-            <div className="p-6 text-[15px] text-slate-700 font-sans leading-relaxed">
+            <div className="p-6 text-[15px] text-gray-800 font-sans leading-relaxed">
               <ReactMarkdown components={MarkdownComponents}>{block.content}</ReactMarkdown>
             </div>
           </div>
@@ -115,7 +115,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white border border-slate-200 px-3 py-1 rounded-full text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
                   <Calculator className="w-3 h-3" /> Formula
                </div>
-               <div className="font-serif text-2xl font-bold text-slate-800 tracking-wide">
+               <div className="font-serif text-2xl font-bold text-gray-900 tracking-wide">
                  <ReactMarkdown components={MarkdownComponents}>{block.content}</ReactMarkdown>
                </div>
             </div>
@@ -129,7 +129,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
                 <BrainCircuit className="w-4 h-4" /> 
                 Critical Analysis
              </h4>
-             <div className="text-[15px] text-slate-700 italic font-medium leading-relaxed">
+             <div className="text-[15px] text-gray-800 italic font-medium leading-relaxed">
                <ReactMarkdown components={MarkdownComponents}>{block.content}</ReactMarkdown>
              </div>
           </div>
@@ -142,7 +142,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
       default:
         // Enhanced default text block with better typography
         return (
-          <div key={idx} className="mb-8 text-[17px] font-serif leading-8 text-slate-800 text-left">
+          <div key={idx} className="mb-8 text-[17px] font-serif leading-8 text-gray-900 text-left">
             <ReactMarkdown components={MarkdownComponents}>
                 {block.content}
             </ReactMarkdown>
@@ -182,7 +182,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
     </div>
   );
 
-  // If loading OR no content, show skeleton. This removes "Waiting for content generation..." state.
+  // If loading OR no content, show skeleton.
   const showSkeleton = isLoading || !section.content_blocks || section.content_blocks.length === 0;
 
   return (
@@ -199,7 +199,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
                <div className="h-px bg-slate-200 flex-1"></div>
             </div>
             
-            <h1 className="text-5xl font-serif font-bold text-slate-900 leading-tight mb-8 text-center tracking-tight">
+            <h1 className="text-5xl font-serif font-bold text-black leading-tight mb-8 text-center tracking-tight">
               {section.title}
             </h1>
 
@@ -273,7 +273,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({ section, moduleT
                                           </span>
                                        </div>
                                     </div>
-                                    <p className="text-[15px] text-slate-800 font-medium leading-relaxed mb-6 pl-9">
+                                    <p className="text-[15px] text-gray-800 font-medium leading-relaxed mb-6 pl-9">
                                         {act.instruction}
                                     </p>
                                     {act.solution_key && (

@@ -178,10 +178,10 @@ export const EducationGenerator: React.FC = () => {
       // 1. Generate Content
       // Cast to 'any' to handle the mapping between schema field 'visual_prompt' and type field 'layout_description'
       const content = await generateStructuredLayout<any>(
-        `Format and interpret the content for Chapter: "${module.title}". 
-        Use the provided Source Material to populate the 'theory', 'example', and 'critical_thinking' blocks.
-        Do NOT hallucinate information not present in the source if source is provided.
-        Ensure output uses Markdown formatting.`,
+        `Transform the content for Chapter: "${module.title}". 
+        IMPORTANT: Transform the Source Material into structured 'theory' and 'example' blocks. 
+        Do NOT output the raw source material text verbatim. 
+        Chunk the text into small, readable formatted blocks using Markdown.`,
         [],
         systemPrompt,
         SINGLE_SECTION_SCHEMA,
@@ -206,6 +206,7 @@ export const EducationGenerator: React.FC = () => {
           ...content,
           layout_description: content.visual_prompt, // Map for storage
           figure_caption: content.figure_caption, // Map new field
+          generatedImageUrl: undefined, // CLEAR OLD IMAGE to prevent stale overlaps/mismatches
           isGeneratingImage: true // Flag image as still generating
         };
         

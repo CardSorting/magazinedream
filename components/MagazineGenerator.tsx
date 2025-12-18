@@ -165,6 +165,7 @@ export const MagazineGenerator: React.FC = () => {
         newPages[pIdx] = {
           ...newPages[pIdx],
           ...content,
+          generatedImageUrl: undefined, // Clear old image to prevent ghosting/overlap
           isGeneratingImage: true 
         };
         return { ...prev, layout: { ...prev.layout, pages: newPages } };

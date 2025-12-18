@@ -1,5 +1,6 @@
 
 import React from 'react';
+import ReactMarkdown from 'react-markdown';
 import { MagazinePage, MagazineMetadata } from '../../types';
 import { RefreshCw } from 'lucide-react';
 
@@ -48,12 +49,14 @@ export const PageRenderer: React.FC<PageRendererProps> = ({ page, metadata }) =>
                 </div>
              )}
              
-             {/* Text Fallback / Preview if no image */}
+             {/* Text Fallback / Preview if no image. Z-10 ensures it sits on top if background is weird. */}
              {!imageUrl && !isGenerating && page.main_content && (
-                <div className="absolute inset-0 p-12 overflow-hidden bg-white">
-                  <h1 className="font-serif text-4xl font-bold mb-6">{page.title}</h1>
+                <div className="absolute inset-0 p-12 overflow-hidden bg-white z-10">
+                  <h1 className="font-serif text-4xl font-bold mb-6 text-gray-900">{page.title}</h1>
                   <div className="prose prose-sm font-serif text-gray-600 columns-2 gap-6 text-justify">
-                    {page.main_content}
+                    <ReactMarkdown>
+                      {page.main_content}
+                    </ReactMarkdown>
                   </div>
                 </div>
              )}
