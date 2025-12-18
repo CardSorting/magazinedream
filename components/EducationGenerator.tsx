@@ -160,7 +160,8 @@ export const EducationGenerator: React.FC = () => {
       const systemPrompt = getSectionExpansionPrompt(state.selectedStyleId, courseContext);
 
       // 1. Generate Content
-      const content = await generateStructuredLayout<Partial<EducationSection>>(
+      // Cast to 'any' to handle the mapping between schema field 'visual_prompt' and type field 'layout_description'
+      const content = await generateStructuredLayout<any>(
         `Create content for section: ${section.title}`,
         [],
         systemPrompt,
@@ -168,12 +169,13 @@ export const EducationGenerator: React.FC = () => {
         "SECTION CONTENT"
       );
 
-      // 2. Generate Full Page Image
+      // 2. Generate Diagram
       const style = getEducationStyleById(state.selectedStyleId);
       
-      const visualPrompt = `Full page academic layout. Title: ${section.title}. 
-      Layout Description: ${content.layout_description}. 
-      Key Text: "${content.content_blocks?.[0]?.content.substring(0, 50)}...".
+      // Prompt optimized for isolated diagram/chart
+      const visualPrompt = `Academic diagram: ${content.visual_prompt}. 
+      Caption: ${content.figure_caption}.
+      Style: Clean, professional, textbook illustration, white background. High resolution.
       Subject: ${state.layout.metadata.subject}.`;
 
       // Update state with content first
@@ -185,6 +187,8 @@ export const EducationGenerator: React.FC = () => {
         newSections[sIdx] = {
           ...newSections[sIdx],
           ...content,
+          layout_description: content.visual_prompt, // Map for storage
+          figure_caption: content.figure_caption, // Map new field
           isGeneratingImage: true 
         };
         
@@ -203,7 +207,8 @@ export const EducationGenerator: React.FC = () => {
 
   const generateSectionVisual = async (mIdx: number, sIdx: number, prompt: string, styleModifier: string) => {
     try {
-      const assetUrl = await generateVisualAsset(prompt, styleModifier, '3:4');
+      // Use 4:3 for academic diagrams (landscape-ish or rectangular)
+      const assetUrl = await generateVisualAsset(prompt, styleModifier, '4:3');
       
       setState(prev => {
         if (!prev.layout) return prev;
@@ -597,7 +602,7 @@ export const EducationGenerator: React.FC = () => {
              {/* Viewport */}
              <div className="flex-1 overflow-y-auto bg-gray-100 rounded-xl p-8 border border-gray-200 flex justify-center">
                  {activeSection ? (
-                    <div className={!isCompleted && !isGeneratingSection ? "opacity-50 grayscale blur-[1px] transition-all" : "transition-all"}>
+                    <div className="transition-all">
                         <LessonRenderer 
                           key={`${activeModuleIndex}-${activeSectionIndex}`} 
                           section={activeSection} 

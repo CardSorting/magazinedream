@@ -12,7 +12,7 @@ export const EDUCATION_STYLES: Record<EducationStyleId, PublicationStyle> = {
     description: 'Structured, authoritative, definition-focused. Classic university layout.',
     visualPreviewColor: 'bg-blue-100',
     systemInstruction: `INSTRUCTIONAL VOICE: Formal, objective, comprehensive.\nSTRUCTURE: Definitions -> Explanations -> Examples.\nVISUALS: Clean diagrams, maps, charts.`,
-    imagePromptModifier: "Style: Academic textbook page layout, clean typography, helvetica, informational diagrams, white background, structured grid, sidebar notes."
+    imagePromptModifier: "Style: Educational diagram, clean vector lines, white background, textbook illustration, schematic, clear labels."
   },
   socratic: {
     id: 'socratic',
@@ -20,7 +20,7 @@ export const EDUCATION_STYLES: Record<EducationStyleId, PublicationStyle> = {
     description: 'Learning through questioning, conversation, and debate.',
     visualPreviewColor: 'bg-emerald-100',
     systemInstruction: `INSTRUCTIONAL VOICE: Inquisitive, conversational, guiding.\nSTRUCTURE: Dialogue format, Q&A, reflective pauses.\nVISUALS: Character illustrations talking, thought bubbles.`,
-    imagePromptModifier: "Style: Illustrated philosophy book, engraving style, characters in dialogue, speech bubbles, parchment texture, classical aesthetic."
+    imagePromptModifier: "Style: Classical engraving style illustration, philosophical scene, etching, black and white, highly detailed, white background."
   },
   case_study: {
     id: 'case_study',
@@ -28,7 +28,7 @@ export const EDUCATION_STYLES: Record<EducationStyleId, PublicationStyle> = {
     description: 'Real-world scenarios, business/law focus, problem-solving.',
     visualPreviewColor: 'bg-slate-200',
     systemInstruction: `INSTRUCTIONAL VOICE: Professional, analytical, scenario-based.\nSTRUCTURE: Situation -> Complication -> Analysis.\nVISUALS: Data charts, corporate photography, document facsimiles.`,
-    imagePromptModifier: "Style: Harvard Business Review layout, infographic data charts, corporate aesthetic, clean professional typography, muted blues and greys."
+    imagePromptModifier: "Style: Business infographic, data chart, clean professional visualization, corporate colors, white background, presentation quality."
   },
   lab_manual: {
     id: 'lab_manual',
@@ -36,7 +36,7 @@ export const EDUCATION_STYLES: Record<EducationStyleId, PublicationStyle> = {
     description: 'Hands-on, step-by-step instructions, safety focus (STEM/Coding).',
     visualPreviewColor: 'bg-orange-100',
     systemInstruction: `INSTRUCTIONAL VOICE: Imperative, precise, safety-conscious.\nSTRUCTURE: Materials -> Method -> Observation.\nVISUALS: Technical schematics, code snippets, warning icons.`,
-    imagePromptModifier: "Style: Technical manual, blueprint aesthetic, isometric diagrams, step-by-step icons, safety yellow accents, monospace font."
+    imagePromptModifier: "Style: Technical schematic, blueprint diagram, white background, precise line art, engineering drawing, clear instructional visual."
   },
   visual_guide: {
     id: 'visual_guide',
@@ -44,7 +44,7 @@ export const EDUCATION_STYLES: Record<EducationStyleId, PublicationStyle> = {
     description: 'Image-heavy, minimal text, "DK Witness" style.',
     visualPreviewColor: 'bg-purple-100',
     systemInstruction: `INSTRUCTIONAL VOICE: Concise labels, caption-heavy.\nSTRUCTURE: Central image -> exploded details.\nVISUALS: High-fidelity 3D renders, cross-sections.`,
-    imagePromptModifier: "Style: DK Eyewitness book, white background, high resolution photography, cutaway cross-section, detailed labels, museum aesthetic."
+    imagePromptModifier: "Style: Photorealistic cutaway illustration, 3D render, white background, detailed object isolation, scientific visualization."
   }
 };
 
@@ -132,12 +132,16 @@ export const SINGLE_SECTION_SCHEMA = {
         required: ["activity_type", "instruction"]
       }
     },
-    layout_description: {
+    visual_prompt: {
        type: Type.STRING,
-       description: "Detailed visual description of the academic page layout, diagram placement, and informational hierarchy for image generation."
+       description: "A detailed description of a specific scientific diagram, chart, or historical illustration that clarifies the text. Do NOT describe a full page of text."
+    },
+    figure_caption: {
+      type: Type.STRING,
+      description: "A caption for the generated figure (e.g., 'Figure 1: Diagram showing...')."
     }
   },
-  required: ["content_blocks", "activities", "layout_description"]
+  required: ["content_blocks", "activities", "visual_prompt", "figure_caption"]
 };
 
 // --- SYSTEM PROMPTS ---
@@ -165,7 +169,8 @@ export const getSectionExpansionPrompt = (styleId: EducationStyleId, context: st
       "Write the full content for ONE specific section.",
       "Adhere to the academic style (Textbook, Lab Manual, etc).",
       "Generate clear explanations, examples, and activities.",
-      "Describe the visual layout ('layout_description') so an AI painter can render the FULL page (text + diagrams) as a single image."
+      "Write a 'visual_prompt' that describes a specific DIAGRAM or ILLUSTRATION for this section. Do NOT describe a text-heavy page. Focus on the visual data.",
+      "Provide a 'figure_caption' for the diagram."
     ],
     style,
     `CONTEXT:\n${context}\n\nMake it rigorous yet accessible.`

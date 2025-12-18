@@ -76,6 +76,7 @@ export interface ComicPanel {
   action: string;
   dialogue?: string;
   caption?: string;
+  sfx?: string;
   emotional_beat: string;
   generatedImageUrl?: UrlString;
   isGenerating?: boolean;
@@ -121,6 +122,7 @@ export type MangaStyleId = 'shonen_jump' | 'shojo_sparkle' | 'seinen_gritty' | '
 export interface MangaPage {
   page_number: number;
   type: 'story' | 'splash' | 'yonkoma';
+  page_purpose: string;
   panels: ComicPanel[];
   visual_prompt: string;
   generatedImageUrl?: UrlString;
@@ -395,6 +397,7 @@ export interface EducationSection {
   content_blocks: EducationContentBlock[];
   activities: EducationActivity[];
   layout_description?: string; // For image generation
+  figure_caption?: string;
   generatedImageUrl?: UrlString;
   isGeneratingImage?: boolean;
 }
